@@ -5,6 +5,7 @@ import { managedUserModel } from '../../../models/managed-user';
 import { roleModel } from '../../../models/role';
 import { RoleService } from '../../../services/roleService/role-service';
 import { UserManagementService } from '../../../services/userManagementService/user-management-service';
+import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
 import { UserManagement } from './user-management';
 
 describe('UserManagement', () => {
@@ -25,6 +26,7 @@ describe('UserManagement', () => {
     await TestBed.configureTestingModule({
       imports: [UserManagement],
       providers: [
+        provideNoopAnimationsForTest(),
         provideRouter([]),
         { provide: UserManagementService, useValue: userService },
         { provide: RoleService, useValue: roleService },

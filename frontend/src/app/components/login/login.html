@@ -4,9 +4,9 @@
 
     <!-- Error Message -->
     @if (errorMessage) {
-      <div class="alert alert-error" role="alert">
-        <span class="alert-icon">⚠</span>
-        <p class="alert-text">{{ errorMessage | translate:errorMessageParams }}</p>
+      <div class="auth-alert auth-alert-error" role="alert">
+        <span class="auth-alert-icon">⚠</span>
+        <p class="auth-alert-text">{{ errorMessage | translate:errorMessageParams }}</p>
       </div>
     }
 
@@ -65,7 +65,7 @@
       <!-- Submit Button -->
       <button
         type="submit"
-        class="btn btn-primary"
+        class="auth-submit"
         [disabled]="loginForm.invalid || isLoading" pButton>
         {{ isLoading ? ('auth.loggingIn' | translate) : ('auth.loginTitle' | translate) }}
       </button>

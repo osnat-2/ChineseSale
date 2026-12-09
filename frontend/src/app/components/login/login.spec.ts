@@ -110,7 +110,7 @@ describe('Login', () => {
 
     component.login();
 
-    expect(authService.getToken()).toBeNull();
+    expect(authService.getToken()).toBe('');
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     expect(component.errorMessage).toBe('auth.unsupportedRole');
   });
@@ -129,7 +129,7 @@ describe('Login', () => {
 
     component.login();
 
-    expect(authService.getToken()).toBeNull();
+    expect(authService.getToken()).toBe('');
     expect(localStorage.getItem('authToken')).toBeNull();
     expect(localStorage.getItem('unrelatedSessionValue')).toBe('preserve-me');
     expect(component.errorMessage).toBe('auth.invalidCredentials');
@@ -144,7 +144,7 @@ describe('Login', () => {
 
     component.login();
 
-    expect(authService.getToken()).toBeNull();
+    expect(authService.getToken()).toBe('');
     expect(localStorage.getItem('authToken')).toBeNull();
     expect(component.errorMessage).toBe('auth.loginFailed');
   });

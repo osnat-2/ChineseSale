@@ -1,12 +1,6 @@
-@use './management-modal' as management-modal;
-
-@include management-modal.styles;
-
 .management-page {
   display: grid;
   gap: 1.25rem;
-  max-width: 72rem;
-  margin: 0 auto;
   padding: clamp(1rem, 3vw, 2rem);
   color: var(--color-text);
 }
@@ -49,7 +43,7 @@
 }
 
 .primary-action {
-  color: #0b1514;
+  color: var(--color-on-accent);
   background: var(--color-accent);
 }
 
@@ -112,7 +106,7 @@ button:disabled {
   margin: 0;
 }
 
-:host ::ng-deep .management-form .checkbox-label .p-checkbox {
+.management-page .management-form .checkbox-label .p-checkbox {
   width: 1.2rem;
   height: 1.2rem;
   flex: 0 0 1.2rem;

@@ -6,6 +6,7 @@ import { CategoryService } from '../../../services/categoryService/category-serv
 import { DonorService } from '../../../services/donorService/donor-service';
 import { PresentService } from '../../../services/presentService/present-service';
 import { HttpService } from '../../../services/httpService/http-service';
+import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
 import { PresentManagement } from './present-management';
 
 describe('PresentManagement', () => {
@@ -30,6 +31,7 @@ describe('PresentManagement', () => {
     await TestBed.configureTestingModule({
       imports: [PresentManagement],
       providers: [
+        provideNoopAnimationsForTest(),
         provideRouter([]),
         { provide: PresentService, useValue: presentService },
         { provide: CategoryService, useValue: categoryService },

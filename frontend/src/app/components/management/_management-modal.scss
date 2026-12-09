@@ -1,7 +1,7 @@
 @mixin styles {
   .p-dialog-mask.management-modal-backdrop {
     padding: 1rem;
-    background: rgb(5 8 12 / 76%);
+    background: var(--color-management-backdrop);
     backdrop-filter: blur(5px);
   }
 
@@ -91,7 +91,7 @@
   }
 
   .management-modal .primary-action {
-    color: #0b1514;
+    color: var(--color-on-accent);
     background: var(--color-accent);
   }
 

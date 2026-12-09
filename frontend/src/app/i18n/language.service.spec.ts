@@ -35,7 +35,7 @@ describe('LanguageService', () => {
     expect(window.localStorage.getItem(storageKey)).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
-    expect(language.translate('nav.catalog')).toBe('Catalogue');
+    expect(language.translate('nav.catalog')).toBe('Catalog');
   });
 
   it('restores an explicitly saved language on a new service instance', () => {

@@ -15,7 +15,6 @@ import { Search } from '../../search/search';
   selector: 'app-category-management',
   imports: [RouterLink, FormsModule, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search],
   templateUrl: './category-management.html',
-  styleUrl: './category-management.scss',
 })
 export class CategoryManagement implements OnInit {
   categories: categoryModel[] = [];

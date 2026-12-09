@@ -11,7 +11,7 @@ import { HttpErrorResponse } from '@angular/common/http';
   selector: 'app-login',
   imports: [RouterLink, ReactiveFormsModule, TranslatePipe, PrimeUiModule],
   templateUrl: './login.html',
-  styleUrl: './login.scss',
+  styleUrl: '../auth.scss',
 })
 export class Login {
   userService: UserService = inject(UserService);

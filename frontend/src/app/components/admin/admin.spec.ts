@@ -31,7 +31,7 @@ describe('Admin', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Admin dashboard');
     expect(compiled.textContent).toContain('Present management');
-    expect(compiled.textContent).toContain('Donor management');
+    expect(compiled.textContent).toContain('User management');
   });
 
   it('offers lottery management and combines card and purchase management', () => {

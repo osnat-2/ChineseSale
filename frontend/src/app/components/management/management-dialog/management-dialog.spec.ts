@@ -1,5 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
 import { ManagementDialogComponent, ManagementDialogRole } from './management-dialog';
 
 @Component({
@@ -33,11 +35,13 @@ describe('ManagementDialogComponent', () => {
     window.localStorage.setItem('chinese-sale-language', 'en');
     await TestBed.configureTestingModule({
       imports: [TestHost],
+      providers: [provideNoopAnimationsForTest()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TestHost);
     host = fixture.componentInstance;
     fixture.detectChanges();
+    await fixture.whenRenderingDone();
   });
 
   afterEach(() => window.localStorage.removeItem('chinese-sale-language'));
@@ -53,12 +57,20 @@ describe('ManagementDialogComponent', () => {
     expect(dialog.querySelector('#dialog-description')?.textContent).toContain('Projected content');
   });
 
-  it('emits dismiss from the close button and Escape when idle', () => {
+  it('emits dismiss from the close button and Escape when idle', async () => {
     const button = fixture.nativeElement.querySelector('.management-modal-close') as HTMLButtonElement;
+    const dialogComponent = fixture.debugElement.query(By.directive(ManagementDialogComponent))
+      .componentInstance as ManagementDialogComponent;
     button.click();
+    fixture.detectChanges();
+    expect(dialogComponent.dialogVisible).toBeFalse();
+    await fixture.whenRenderingDone();
     expect(host.dismissed).toBe(true);
 
     host.dismissed = false;
+    dialogComponent.dialogVisible = true;
+    fixture.detectChanges();
+    await fixture.whenRenderingDone();
     const dialog = fixture.nativeElement.querySelector('.management-modal') as HTMLElement;
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(host.dismissed).toBe(true);

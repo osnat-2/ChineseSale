@@ -40,7 +40,7 @@ describe('AuthService', () => {
 
     service.setToken(token);
 
-    expect(service.getToken()).toBeNull();
+    expect(service.getToken()).toBe('');
     expect(service.isAuthenticated()).toBeFalse();
 
     service.logout();

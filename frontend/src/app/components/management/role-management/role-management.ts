@@ -15,7 +15,6 @@ import { Search } from '../../search/search';
   selector: 'app-role-management',
   imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search],
   templateUrl: './role-management.html',
-  styleUrl: './role-management.scss',
 })
 export class RoleManagement {
   private readonly roleService = inject(RoleService);

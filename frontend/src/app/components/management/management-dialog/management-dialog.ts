@@ -9,7 +9,6 @@ export type ManagementDialogRole = 'dialog' | 'alertdialog';
   selector: 'app-management-dialog',
   imports: [TranslatePipe, DialogModule],
   templateUrl: './management-dialog.html',
-  styleUrl: './management-dialog.scss',
   encapsulation: ViewEncapsulation.None,
 })
 export class ManagementDialogComponent {
@@ -20,6 +19,9 @@ export class ManagementDialogComponent {
   @Input() busy = false;
   @Input() closeLabelKey = 'management.cancel';
   @Output() readonly dismiss = new EventEmitter<void>();
+
+  // Mirror PrimeNG visibility so close and Escape can dismiss the host reliably.
+  dialogVisible = true;
 
   get closeButtonProps(): { disabled: boolean; styleClass: string } {
     return { disabled: this.busy, styleClass: 'management-modal-close' };
@@ -38,6 +40,20 @@ export class ManagementDialogComponent {
   requestDismiss(): void {
     if (!this.busy) {
       this.dismiss.emit();
+    }
+  }
+
+  onDialogVisibleChange(visible: boolean): void {
+    this.dialogVisible = visible;
+    if (!visible) {
+      this.requestDismiss();
+    }
+  }
+
+  onEscape(): void {
+    if (!this.busy) {
+      this.dialogVisible = false;
+      this.requestDismiss();
     }
   }
 }

@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { RoleService } from '../../../services/roleService/role-service';
 import { roleModel } from '../../../models/role';
+import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
 import { RoleManagement } from './role-management';
 
 describe('RoleManagement', () => {
@@ -19,7 +20,11 @@ describe('RoleManagement', () => {
     roleService.getAllRoles.and.returnValue(of({ success: true, message: null, data: [] }));
     await TestBed.configureTestingModule({
       imports: [RoleManagement],
-      providers: [provideRouter([]), { provide: RoleService, useValue: roleService }],
+      providers: [
+        provideNoopAnimationsForTest(),
+        provideRouter([]),
+        { provide: RoleService, useValue: roleService },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(RoleManagement);
@@ -74,14 +79,16 @@ describe('RoleManagement', () => {
     expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
   });
 
-  it('closes the role form through the shared dialog', () => {
+  it('closes the role form through the shared dialog', async () => {
     component.openAddForm();
     fixture.detectChanges();
+    await fixture.whenRenderingDone();
     const closeButton = fixture.nativeElement.querySelector(
       'app-management-dialog .management-modal-close'
     ) as HTMLButtonElement;
 
     closeButton.click();
+    await fixture.whenRenderingDone();
     fixture.detectChanges();
 
     expect(component.formOpen).toBeFalse();

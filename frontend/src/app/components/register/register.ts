@@ -12,7 +12,7 @@ import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN 
   selector: 'app-register',
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, PrimeUiModule],
   templateUrl: './register.html',
-  styleUrl: './register.scss',
+  styleUrl: '../auth.scss',
 })
 export class Register {
   userService: UserService = inject(UserService);

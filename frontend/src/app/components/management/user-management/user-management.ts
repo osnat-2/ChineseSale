@@ -28,7 +28,6 @@ interface ManagedUserForm extends Omit<ManagedUserCreate, 'roleId'> {
   selector: 'app-user-management',
   imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, SelectModule, TagModule, Search],
   templateUrl: './user-management.html',
-  styleUrl: './user-management.scss',
 })
 export class UserManagement implements OnInit {
   private readonly userService = inject(UserManagementService);

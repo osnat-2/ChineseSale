@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { CategoryService } from '../../../services/categoryService/category-service';
+import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
 import { CategoryManagement } from './category-management';
 
 describe('CategoryManagement', () => {
@@ -18,7 +19,11 @@ describe('CategoryManagement', () => {
     categoryService.getAllCategories.and.returnValue(of({ success: true, message: null, data: [] }));
     await TestBed.configureTestingModule({
       imports: [CategoryManagement],
-      providers: [provideRouter([]), { provide: CategoryService, useValue: categoryService }],
+      providers: [
+        provideNoopAnimationsForTest(),
+        provideRouter([]),
+        { provide: CategoryService, useValue: categoryService },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CategoryManagement);
@@ -67,14 +72,16 @@ describe('CategoryManagement', () => {
     expect(fixture.nativeElement.querySelector('#category-form-title')?.textContent).toContain('Edit category');
   });
 
-  it('closes the category form through the shared dialog', () => {
+  it('closes the category form through the shared dialog', async () => {
     component.openAddForm();
     fixture.detectChanges();
+    await fixture.whenRenderingDone();
     const closeButton = fixture.nativeElement.querySelector(
       'app-management-dialog .management-modal-close'
     ) as HTMLButtonElement;
 
     closeButton.click();
+    await fixture.whenRenderingDone();
     fixture.detectChanges();
 
     expect(component.formOpen).toBeFalse();

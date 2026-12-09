@@ -4,17 +4,17 @@
 
     <!-- Error Message -->
     @if (errorMessage) {
-      <div class="alert alert-error" role="alert">
-        <span class="alert-icon">⚠</span>
-        <p class="alert-text">{{ errorMessage | translate }}</p>
+      <div class="auth-alert auth-alert-error" role="alert">
+        <span class="auth-alert-icon">⚠</span>
+        <p class="auth-alert-text">{{ errorMessage | translate }}</p>
       </div>
     }
 
     <!-- Success Message -->
     @if (successMessage) {
-      <div class="alert alert-success" role="status">
-        <span class="alert-icon">✓</span>
-        <p class="alert-text">{{ successMessage | translate }}</p>
+      <div class="auth-alert auth-alert-success" role="status">
+        <span class="auth-alert-icon">✓</span>
+        <p class="auth-alert-text">{{ successMessage | translate }}</p>
       </div>
     }
 
@@ -128,7 +128,7 @@
       <!-- Submit Button -->
       <button
         type="submit"
-        class="btn btn-primary"
+        class="auth-submit"
         [disabled]="registerForm.invalid || isSubmitting" pButton>
         {{ isSubmitting ? ('auth.registering' | translate) : ('auth.registerTitle' | translate) }}
       </button>
