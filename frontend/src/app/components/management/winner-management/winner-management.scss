@@ -18,7 +18,6 @@
 }
 
 .present-selector select,
-.lottery-selector select,
 .form-field input {
   min-height: 2.75rem;
   padding: 0.6rem 0.7rem;
@@ -27,6 +26,19 @@
   background: var(--color-surface-raised);
   color: var(--color-text);
   font: inherit;
+}
+
+.lottery-selector .p-select {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+:host ::ng-deep .lottery-selector .p-select-label {
+  padding: 0.6rem 0.7rem;
 }
 
 .winner-result {

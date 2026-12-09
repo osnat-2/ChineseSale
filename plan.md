@@ -848,3 +848,220 @@ Validation:
 - Backend solution build passed with isolated output and existing package vulnerability warnings.
 - Angular production build passed with existing bundle and stylesheet budget warnings.
 - Focused backend tests compiled but VSTest could not connect to the testhost. Focused Angular test bundles compiled but ChromeHeadless did not start, so test assertions were not executed.
+
+## Management Dialog Component Follow-up (2026-11-07)
+
+- Added a reusable `ManagementDialogComponent` with translated title/close label, `dialog` or `alertdialog` role, optional description, projected content, focus trapping, and close/Escape dismissal guarded while busy.
+- Migrated only the donor create/edit dialog to the shared component. Donor form validation, service calls, API authorization, and the delete-confirmation dialog remain unchanged.
+- Reused the existing management modal Sass mixin, scoped to the shared component host so projected form styles continue to apply.
+
+Validation:
+
+- `npm.cmd run build` from `frontend`: passed. Existing bundle and component stylesheet budget warnings remain.
+- Focused dialog and donor-management test bundles compiled, but Karma could not start ChromeHeadless, so test assertions did not run.
+- Scoped `git diff --check` for donor management files passed. Repository-wide `git diff --check` reports pre-existing trailing whitespace in the already-modified `frontend/src/app/components/register/register.ts`; that unrelated user change was left untouched.
+
+## Category Management Dialog Reuse (Implemented 2026-11-07)
+
+### Implementation result
+
+- Replaced only the category create/edit modal shell with `ManagementDialogComponent`. The category component passes the title key, title ID, and saving state and handles `dismiss` through its existing `closeForm()`.
+- Category form values, validation, save requests, busy/error/success states, and authoritative list refresh remain owned by `CategoryManagement`.
+- The existing `CdkTrapFocus` import remains because the separate delete-confirmation dialog still uses it. Delete confirmation, list/search UI, service/API calls, translations, and styles remain unchanged.
+- `/admin/categories` remains protected by `AdminGuard`; backend category writes remain protected by `[Authorize(Roles = "Admin")]`. No backend, model, migration, API, route, or service changes were made.
+
+### Changed files
+
+- `frontend/src/app/components/management/category-management/category-management.ts`
+- `frontend/src/app/components/management/category-management/category-management.html`
+- `frontend/src/app/components/management/category-management/category-management.spec.ts`
+
+### Validation and residual risk
+
+- `npm.cmd test -- --watch=false --browsers=ChromeHeadless --include=src/app/components/management/category-management/category-management.spec.ts`: spec bundle compiled, but Karma could not start ChromeHeadless, so test assertions did not run.
+- `npm.cmd run build` from `frontend`: passed. Existing bundle and component stylesheet budget warnings remain.
+- Scoped `git diff --check` for the category component and plan files passed.
+- Interactive test execution remains unverified because ChromeHeadless is unavailable in this environment.
+
+## Role Management Dialog Reuse (Implemented 2026-11-07)
+
+### Implementation result
+
+- Replaced only the role create/edit modal shell with `ManagementDialogComponent`. The component passes the title key, title ID, and saving state and handles dismissal through the existing `closeForm()`.
+- Role form state, validation, save requests, busy/error/success states, and authoritative list refresh remain owned by `RoleManagement`.
+- Kept `CdkTrapFocus` and the separate delete-confirmation dialog unchanged. Built-in role protections, role list/search, translations, styles, and service/API behavior are unchanged.
+- `/admin/roles` remains protected by `AdminGuard`; the backend `RoleController` remains protected by class-level `[Authorize(Roles = "Admin")]`. No backend, model, migration, API, route, or service changes were made.
+
+### Changed files
+
+- `frontend/src/app/components/management/role-management/role-management.ts`
+- `frontend/src/app/components/management/role-management/role-management.html`
+- `frontend/src/app/components/management/role-management/role-management.spec.ts`
+
+### Validation and residual risk
+
+- Focused role, category, donor, and shared-dialog specs: 30 passed, 0 failed in ChromeHeadless.
+- `npm.cmd run build` from `frontend`: passed. Existing bundle and component stylesheet budget warnings remain.
+- Scoped `git diff --check` for role component and plan files passed.
+
+## Proposed Completion of Shared Management Dialog Migration (Pending Approval)
+
+### Scope and verified boundaries
+
+- Replace every remaining hand-written dialog shell under `frontend/src/app/components/management/` with the existing `ManagementDialogComponent`. The inventory found nine shells: donor/category/role delete confirmations; present and user create/edit plus delete confirmations; and annual lottery create/edit plus process confirmation.
+- Keep each owning component responsible for its existing form state, validation, callbacks, service calls, pending/error/success states, and refreshes. The shared component receives only title key/ID, dialog role, optional description ID, and the relevant busy state; dismiss callbacks continue to call existing close/cancel methods.
+- Preserve `CdkFocusInitial` behavior, `dialog` versus `alertdialog` semantics, confirmation copy, saving guards, image-upload flow, built-in role restrictions, user protections, and lottery error/success behavior.
+- Add five bilingual management title keys for the existing localized destructive-action headings, which currently concatenate translated words and cannot be passed as a single `titleKey`.
+- No edits to non-management duplication patterns (such as login/register styling or catalogue logic), purchases screen (no modal shell), backend, models, migrations, API contracts, routes, or services.
+- Admin routes remain protected by `AdminGuard`; backend write authorization and behavior remain authoritative. Source review confirmed role endpoints require Admin; present write/image endpoints require Admin; user-management and annual lottery controllers require Admin; DTO/service validation and soft-delete or lottery processing behavior are unchanged.
+
+### Exact proposed files
+
+- `frontend/src/app/components/management/donor-management/donor-management.html` and `.spec.ts`: migrate delete confirmation and assert the shared alert dialog.
+- `frontend/src/app/components/management/category-management/category-management.html` and `.spec.ts`: migrate delete confirmation and assert the shared alert dialog.
+- `frontend/src/app/components/management/role-management/role-management.html` and `.spec.ts`: migrate delete confirmation and assert the shared alert dialog.
+- `frontend/src/app/components/management/present-management/present-management.ts`, `.html`, and `.spec.ts`: register the shared component; migrate create/edit and delete dialogs; verify form and confirmation shells.
+- `frontend/src/app/components/management/user-management/user-management.ts`, `.html`, and `.spec.ts`: register the shared component; migrate create/edit and delete dialogs; verify form and confirmation shells.
+- `frontend/src/app/components/management/winner-management/winner-management.ts`, `.html`, and `.spec.ts`: register the shared component; migrate annual lottery create/edit and process confirmation; verify busy state and alert-dialog description.
+- `frontend/src/app/i18n/translations.ts`: add English and Hebrew delete-title keys for present, donor, category, role, and user.
+- `plan.md`: record implementation and validation results after approval.
+
+### Risks and acceptance checks
+
+- Preserve the destructive-action title/body meaning and keep the body copy associated through `aria-describedby`; preserve alert-dialog roles.
+- Keep all API and form behavior unchanged, including not dismissing while saving/processing and keeping failed lottery processing errors visible.
+- Run all six affected management component specs plus the shared-dialog spec in ChromeHeadless, the Angular production build, and scoped `git diff --check`.
+- Stop before application-code changes until the user explicitly approves this sub-plan.
+
+## Self-Service Profile Updates (2026-11-07)
+
+**Status:** Implemented after approval of the self-profile API and Personal Area sub-plan.
+
+- Added authenticated `GET /api/auth/profile` and `PUT /api/auth/profile`; both resolve the account from `ClaimTypes.NameIdentifier`, never a client-supplied user ID.
+- Added profile-only DTOs and service/DAL operations. Updates validate name, phone, and email, reject email collisions, and modify no role, password, active/deleted, or audit fields. No model or migration changes.
+- Updated the Personal Area to load profile data from the API and provide localized English/Hebrew edit, save, cancel, validation, loading, success, and error states. The JWT remains unchanged; mutable profile data comes from the API.
+- Added focused controller and DAL coverage and Personal Area save/error specs.
+
+Validation:
+
+- Backend `Project.sln` build with isolated output: passed with 4 existing package vulnerability warnings and 0 errors.
+- Backend profile tests and test assembly compilation: compiled, but the test host failed to connect within 90 seconds; assertions did not run.
+- Angular development build: passed.
+- Focused Personal Area test bundle compiled, but Karma could not launch Chrome, so assertions did not run.
+- Follow-up browser diagnosis: the live API returns 404 for `GET /api/auth/profile` while `GET /api/auth/login` returns 405 with `Allow: POST`, confirming the running server has the auth routes but not the new profile route. Restart/rebuild the backend so it loads the added endpoint. Localized the fallback profile error so a missing response message no longer renders a raw translation key.
+- Angular production build is blocked by the current worktree's existing 1 MB initial-bundle and catalogue stylesheet budgets; the Personal Area stylesheet did not exceed its budget.
+- Scoped `git diff --check` for this feature passed. Full-worktree diff check still reports pre-existing trailing whitespace in `frontend/src/app/components/register/register.ts`.
+
+## Public Winner Results (2026-11-29)
+
+**Status:** Implemented after approval of the winner-results sub-plan.
+
+- Added public `GET /api/winner/results` with action-level `[AllowAnonymous]`; the controller and existing draw endpoint remain Admin-authorized.
+- Added `WinnerResultDto` projection through the existing winner controller, service, and DAL layers. It joins Winner, Card, User (`Card.CreatedBy == User.Id`), Present, and Lottery, filters soft-deleted rows in each joined entity, and returns only the winner's name plus present presentation details and lottery date.
+- Added Angular `WinnerService.getResults()` and removed local drawn-present tracking. Drawn state and winner displays now come from persisted result queries; winner and management views reload results after draws.
+- Added unguarded `/winners` with a navbar link, present-image placeholder behavior, grouped winner names, loading/error/empty states, and English/Hebrew translations. Existing route redirects remain unchanged.
+- No model, migration, database, draw-eligibility, transaction, or email-notification changes.
+
+Validation:
+
+- Backend `Project.sln` build: passed with 4 package-vulnerability warnings and 0 errors. An isolated output directory avoided locking binaries used by the already-running API process.
+- Focused backend result-query and endpoint-authorization tests: 2/2 passed. Full backend tests: 82 passed and 2 unrelated failures remain in the existing lottery-repeat count and development-payment assertions.
+- Angular production build: passed; existing bundle and stylesheet budget warnings remain.
+- Focused Angular winner service, draw component, management component, and public page tests: 17/17 passed.
+- Scoped `git diff --check` for touched tracked files passed.
+
+## Admin Purchase Management (2026-11-29)
+
+**Status:** Implemented after approval of the bounded purchase-management sub-plan.
+
+- Added Admin-only `GET /api/card/all`, `POST /api/card/admin`, `PUT /api/card/admin/{id}`, and `DELETE /api/card/admin/{id}` through the existing Controller → Service → DAL layers. The list projects buyer ID/name, present ID/name, present price, paid state, and creation date, and excludes soft-deleted cards without exposing buyer email or phone.
+- Admin card creation validates the selected active user and present, uses the existing quantity limit of 100 and card availability/raffle checks, and creates unpaid cards owned by the selected user. Payment updates modify only `IsPaid`. Card deletion soft-deletes and is rejected with a clear conflict response if any Winner, including a soft-deleted Winner, references it.
+- Removed the unused `GET /api/card/getCardsByPresent` endpoint and the throwing `GetCardsWithPresentsAsync` method; updated the test service spy.
+- Connected the Angular purchase-management view to the Admin card APIs. It now provides searchable card rows, paid-state actions, confirmed soft deletion, loading/error/empty states, and a purchase dialog using active users and presents. The per-buyer summary is computed from loaded cards and reports ticket count, total, and Paid/Unpaid/Mixed state.
+- Added English and Hebrew management copy and focused backend/frontend coverage. No model, migration, database, or pre-existing unrelated files were changed.
+
+Validation:
+
+- `dotnet build backend/ApiProject/Project.sln --no-restore`: passed with 34 warnings and 0 errors. Existing NuGet vulnerability warnings remain.
+- Focused backend admin-card tests: 6 passed, 0 failed.
+- Focused Angular CardService and purchase-management tests: 11 passed, 0 failed.
+- The broader focused `CardPaymentAndPurchaseTests` run reported 19 passed and 1 failure in the pre-existing development-payment test `DevelopmentPayment_VerifiesUnpaidTotalAndOnlyChangesUnpaidCards`; that assertion expects a card to remain unpaid after the payment operation marks it paid.
+- `npx ng build`: passed. Existing bundle/style budget warnings remain, including the management page stylesheet budget.
+- No live authenticated API/database journey or migration was run.
+
+## Donor Gift Lists (2026-11-29)
+
+**Status:** Implemented after approval of the bounded frontend-only sub-plan.
+
+- Donor management requests presents once with `onlyActive: false` through the existing `PresentService` and groups them by `donorId` in a computed signal.
+- Added expandable per-donor gift lists with counts, image placeholders, localized price, quantity, and an empty state. Reused the existing image URL and localized currency pipes; the existing `Present` component is only an empty shell, so the list remains within donor management.
+- Added English and Hebrew copy plus a visible present-load error state. Donor CRUD and backend/API behavior are unchanged.
+- Added focused donor-management coverage for the inactive-inclusive request, grouping, expand/collapse, gift details, empty state, and load errors.
+
+Validation:
+
+- `npx ng build`: passed with 0 errors. Existing initial-bundle and component-style budget warnings remain.
+- Focused donor-management tests: 11 passed, 0 failed.
+
+## Backend Request Hardening (2026-11-30)
+
+**Status:** Implemented after approval of the backend security and validation sub-plan.
+
+- `GET /api/present/getAllPresents` now forces `onlyActive=true` for non-admin callers while preserving inactive-present access for Admin management. Donor-owned presents, present-with-winners, and public winner results also exclude inactive presents for non-admin callers. ID, name, donor-name, price, category, and Admin-only buyer-count reads already filtered inactive presents and were left unchanged.
+- JWT startup validation now requires at least 32 UTF-8 bytes and retains `JWTSettings:SecretKey` configuration without logging the secret.
+- Added shared 8–100 character set-password rules to registration, donor/admin creation, managed-user creation/update, and profile update; login enforces only the 100-character maximum. Optional password changes are hashed server-side, existing short-password hashes remain verifiable, and longer new passwords use BCrypt enhanced hashing past its 72-byte input limit.
+- Duplicate registration now returns HTTP 400 with a specific existing-email message in the normal result `message` field.
+- Added a configurable per-IP fixed-window login limiter (defaults: 5 requests per 60 seconds) only on the existing `POST /api/auth/login` route. Rejections return HTTP 429, `Retry-After`, and the API result JSON shape. CORS runs before the limiter.
+- No model, schema, migration, or package changes.
+
+Validation:
+
+- `dotnet build backend/ApiProject/Project.sln --no-restore`: passed with 34 warnings and 0 errors. Existing NuGet vulnerability and nullable/analyzer warnings remain.
+- Focused security/password tests: 47 passed, 0 failed.
+- Full backend test suite: 102 passed, 2 failed. The only failures are the previously identified lottery repeat-count assertion and development-payment `Assert.Single` test; neither was edited.
+- `git diff --check -- backend/ApiProject`: passed.
+
+## Public Routes, Search, and Shared Validation (2026-11-30)
+
+**Status:** Implemented after approval of the bounded frontend sub-plan.
+
+- Corrected the navbar brand route, added the translated public About & Rules page and lazy not-found page, and changed legacy present/donor routes to admin-management redirects. Removed the now-unreferenced route stubs after source/spec reference checks.
+- Replaced the typo-named search stub with reusable standalone `Search` (`app-search`) using a reactive `FormControl`, `debounceTime(300)`, and `.subscribe()`. Integrated it in Catalog and each of the seven management views that had a search field; each page retains its existing filtering logic. Catalog reads the control value on explicit filter submission so a quick submit does not lose text typed within the debounce interval.
+- Added shared password and phone constraints based on backend DTO annotations: password minimum 8; phone length 9–20 with digits/hyphens and at least one digit. Kept login’s existing four-character client minimum unchanged. The personal-area profile currently has no password control, so only its phone validation was updated.
+- Added translated 429 login feedback using `Retry-After` seconds when supplied, and translated registration feedback for the backend’s specific existing-email response.
+- Removed the confirmed-unused Add/Edit Present/Donor/Winner forms and CardManagement component with their specs. Preserved About and replaced Serach with Search.
+- About rules reflect backend behavior: only paid, active, non-deleted cards for active presents are eligible; configured present quantity determines distinct winners; a present with active results cannot be drawn again in that lottery; application logic permits one lottery record per calendar year; winner results persist and the lottery completes after all active presents reach their configured winner counts. No model or migration changes were made.
+
+### Validation
+
+- Backend solution build (`dotnet build Project.sln --no-restore`): passed with 0 errors and 4 existing NuGet vulnerability warnings.
+- Angular development build (`npx ng build --configuration development`): passed.
+- Angular production build (`npm run build`): compilation completed, but the command exits nonzero because the existing 1.00 MB initial-bundle error budget is exceeded by 8.17 kB. No budget or unrelated styling changes were made.
+- Affected Angular specs: 100 passed, 23 failed out of 123. New routing, NotFound, reusable Search/debounce, Catalog submit-before-debounce, 429/Retry-After, registration validation, and duplicate-email cases passed. Remaining failures are in existing management modal tests requiring animation providers, existing login tests expecting `null` where auth storage returns an empty string, two pre-existing personal-area assertions, and three existing Catalog assertions (quantity input expectations and a stale translated error string).
+- Final reference scan found no dead component or old `serach` references; only the single shared Search template now contains a `type="search"` input.
+
+### Unspecified raffle details
+
+- The backend does not define notification delivery, prize-collection instructions, organization/contact details, or a draw date; these were intentionally omitted from the About page.
+
+## Lottery and Card Integrity Phase 1 (2026-12-02)
+
+**Status:** Phase 1 implemented and validated. Migration 1 has been generated for review but has not been applied. Phase 2 is not started.
+
+- Centralized the open-lottery definition in `LotteryDal.GetOpenLotteryAsync`: active, not deleted, and not made out. User/admin card creation, payment, drawing, and the public open-lottery endpoint use this lookup. No lottery is created automatically.
+- Cards now carry their lottery, buyer, frozen unit price, and payment timestamp. Payments use `UnitPrice` and are rejected outside the open lottery. New cards are assigned to the open lottery.
+- Added `LotteryPresent` draw snapshots and lottery-scoped winner eligibility/results. Winner association reads use `Winner.LotteryPresent` and `Winner.Card`; legacy winner columns and FKs remain for Phase 1 compatibility.
+- Present winner-query code no longer loads legacy Winner associations. Migration 1 retains the old Winner columns, backfills `Card.UserId = Card.CreatedBy`, and validates required values and winner/card/snapshot consistency before constraints and indexes.
+- Image audit found only temporary-upload-file deletion in `PresentImageStorage`; no old-present-image deletion path was found.
+
+Migration 1 preflight counts: 41 cards total; 0 winner-linked assignments; 13 unpaid cards assigned to the open lottery; 28 same-year assignments; 0 later-year fallback; 0 latest-lottery fallback. No cross-lottery winner conflicts were found. The migration stops with explicit errors for multiple open lotteries, multiple lotteries per year, missing assignments, or winner/card/snapshot mismatches.
+
+Validation:
+
+- Backend solution build passed; backend tests passed 105/105.
+- Angular development build passed; focused specs passed 88/88. Full Angular suite: 195 passed, 31 failed. The remaining suite failures are unresolved and are not represented as a pass.
+- Angular production build remains over the existing initial-bundle budget by about 10.29 KB.
+- `dotnet ef migrations script` generated `LotteryCardIntegrityPhase1.sql` for review. No `database update` was run.
+- The two previously protected legacy backend assertions were updated only after the user's approval; the resulting backend suite passes.
+
+**Handoff:** Wait for explicit approval before applying Migration 1. After approval, Phase 2 may generate and show the separate migration that removes `Winner.PresentId` and `Winner.LotteryId`.

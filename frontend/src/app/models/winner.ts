@@ -1,6 +1,9 @@
-export class winnerModel {
-    id!: number;
-    presentId!: number;
-    cardId!: number;
-    lotteryId!: number;
+export interface winnerResultModel {
+    lotteryId: number;
+    year: number;
+    lotteryPresentId: number;
+    presentName: string;
+    imageUrl: string;
+    winnerName: string;
+    lotteryDate: string;
 }

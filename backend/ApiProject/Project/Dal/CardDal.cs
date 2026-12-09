@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Project.Dal.Interfaces;
+using Project.Dto;
 using Project.Models;
 using System;
 using System.Collections.Generic;
@@ -14,12 +15,14 @@ namespace Project.Dal
     {
         private readonly AppDBContext dbContext;  // משתנה שמייצג את מסד הנתונים
         private readonly ILogger<CardDal> logger; // אובייקט ללוגים
+        private readonly ILotteryDal lotteryDal;
 
         // קונסטרוקטור - תפקידו לחבר את ה-DBContext וה-Logger למחלקה
-        public CardDal(AppDBContext dbContext, ILogger<CardDal> logger)
+        public CardDal(AppDBContext dbContext, ILogger<CardDal> logger, ILotteryDal lotteryDal)
         {
             this.dbContext = dbContext;  // מאתחלים את ה-DBContext
             this.logger = logger;        // מאתחלים את ה-Logger
+            this.lotteryDal = lotteryDal;
         }
 
 
@@ -292,6 +295,187 @@ namespace Project.Dal
         //        };
         //    }
         //}
+        public async Task<Result<CardAdminDto>> GetAllCardsForAdminAsync()
+        {
+            try
+            {
+                var cards = await (
+                    from card in dbContext.Card.IgnoreQueryFilters().AsNoTracking()
+                    join buyer in dbContext.User.IgnoreQueryFilters().AsNoTracking()
+                        on card.UserId equals buyer.Id
+                    join present in dbContext.Present.IgnoreQueryFilters().AsNoTracking()
+                        on card.PresentId equals present.Id
+                    join lottery in dbContext.Lottery.IgnoreQueryFilters().AsNoTracking()
+                        on card.LotteryId equals lottery.Id
+                    where !card.IsDeleted
+                    orderby card.CreatedAt descending, card.Id descending
+                    select new CardAdminDto
+                    {
+                        Id = card.Id,
+                        BuyerId = buyer.Id,
+                        BuyerName = buyer.Name,
+                        PresentId = present.Id,
+                        PresentName = present.Name,
+                        LotteryId = lottery.Id,
+                        Year = lottery.Time.Year,
+                        UnitPrice = card.UnitPrice,
+                        IsPaid = card.IsPaid,
+                        PaidAt = card.PaidAt,
+                        CreatedAt = card.CreatedAt
+                    }).ToListAsync();
+
+                return new Result<CardAdminDto>
+                {
+                    Success = true,
+                    Message = "Cards loaded successfully.",
+                    Data = cards
+                };
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error fetching cards for administration.");
+                throw;
+            }
+        }
+
+        public async Task<Result<CardAdminDto>> AddCardsForAdminAsync(
+            int userId,
+            IReadOnlyCollection<Card> cards)
+        {
+            if (userId <= 0 || cards.Any(card => card.UserId != userId))
+            {
+                return new Result<CardAdminDto>
+                {
+                    Success = false,
+                    Message = "A valid user is required.",
+                    Data = null
+                };
+            }
+
+            var user = await dbContext.User
+                .FirstOrDefaultAsync(item => item.Id == userId && item.IsActive && !item.IsDeleted);
+            if (user == null)
+            {
+                return new Result<CardAdminDto>
+                {
+                    Success = false,
+                    Message = "The selected user is unavailable.",
+                    Data = null
+                };
+            }
+
+            var result = await AddCards(cards);
+            if (!result.Success)
+            {
+                return new Result<CardAdminDto>
+                {
+                    Success = false,
+                    ErrorCode = result.ErrorCode,
+                    Message = result.Message,
+                    Data = null
+                };
+            }
+
+            var createdIds = result.Data!.Select(card => card.Id).ToHashSet();
+            var allCards = await GetAllCardsForAdminAsync();
+            return new Result<CardAdminDto>
+            {
+                Success = allCards.Success,
+                ErrorCode = allCards.ErrorCode,
+                Message = result.Message,
+                Data = allCards.Data?.Where(card => createdIds.Contains(card.Id)).ToArray()
+            };
+        }
+
+        public async Task<Result<CardAdminDto>> UpdateCardPaymentForAdminAsync(int cardId, bool isPaid)
+        {
+            await using var transaction = dbContext.Database.IsRelational()
+                ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable)
+                : null;
+            var card = await dbContext.Card
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(item => item.Id == cardId && !item.IsDeleted);
+            if (card == null)
+            {
+                return new Result<CardAdminDto>
+                {
+                    Success = false,
+                    Message = "Card not found.",
+                    Data = null
+                };
+            }
+
+            var openLottery = await lotteryDal.GetOpenLotteryAsync();
+            if (openLottery == null || card.LotteryId != openLottery.Id)
+            {
+                return new Result<CardAdminDto>
+                {
+                    Success = false,
+                    ErrorCode = "LOTTERY_CLOSED_FOR_CARD",
+                    Message = "This card belongs to a lottery that is not open for payments.",
+                    Data = null
+                };
+            }
+
+            card.IsPaid = isPaid;
+            card.PaidAt = isPaid ? DateTime.UtcNow : null;
+            card.UpdatedAt = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync();
+            if (transaction != null)
+            {
+                await transaction.CommitAsync();
+            }
+
+            return new Result<CardAdminDto>
+            {
+                Success = true,
+                Message = isPaid ? "Card marked as paid." : "Card marked as unpaid.",
+                Data = null
+            };
+        }
+
+        public async Task<Result<CardAdminDto>> DeleteCardForAdminAsync(int cardId)
+        {
+            var card = await dbContext.Card
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(item => item.Id == cardId && !item.IsDeleted);
+            if (card == null)
+            {
+                return new Result<CardAdminDto>
+                {
+                    Success = false,
+                    Message = "Card not found.",
+                    Data = null
+                };
+            }
+
+            if (await dbContext.Winner
+                .IgnoreQueryFilters()
+                .AnyAsync(winner => winner.CardId == cardId))
+            {
+                return new Result<CardAdminDto>
+                {
+                    Success = false,
+                    Message = "Cannot delete this card because a Winner references it.",
+                    Data = null
+                };
+            }
+
+            var now = DateTime.UtcNow;
+            card.IsDeleted = true;
+            card.IsActive = false;
+            card.DeletedAt = now;
+            card.UpdatedAt = now;
+            await dbContext.SaveChangesAsync();
+
+            return new Result<CardAdminDto>
+            {
+                Success = true,
+                Message = "Card deleted successfully.",
+                Data = null
+            };
+        }
+
         public async Task<Result<Card>> AddCard(Card card)
         {
             return await AddCards(new[] { card });
@@ -306,27 +490,51 @@ namespace Project.Dal
                     return new Result<Card> { Success = false, Message = "Cards must belong to one present.", Data = null };
                 }
 
+                if (cards.Select(card => card.UserId).Distinct().Count() != 1 ||
+                    cards.Any(card => card.UserId <= 0))
+                {
+                    return new Result<Card> { Success = false, Message = "A valid card owner is required.", Data = null };
+                }
+
+                await using var transaction = dbContext.Database.IsRelational()
+                    ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable)
+                    : null;
+                var openLottery = await lotteryDal.GetOpenLotteryAsync();
+                if (openLottery == null)
+                {
+                    return new Result<Card>
+                    {
+                        Success = false,
+                        ErrorCode = "LOTTERY_NOT_OPEN",
+                        Message = "No lottery is open for ticket purchases right now.",
+                        Data = null
+                    };
+                }
+
+                var lottery = dbContext.Lottery.Local.FirstOrDefault(item => item.Id == openLottery.Id)
+                    ?? await dbContext.Lottery.SingleAsync(item => item.Id == openLottery.Id);
                 var presentId = cards.First().PresentId;
-                var present = await dbContext.Present.FirstOrDefaultAsync(p => p.Id == presentId && p.IsActive);
+                var present = await dbContext.Present.FirstOrDefaultAsync(p =>
+                    p.Id == presentId && p.IsActive && !p.IsDeleted);
                 if (present == null)
                 {
                     return new Result<Card> { Success = false, Message = "Present is unavailable.", Data = null };
                 }
 
-                // Prevent purchase if a winner has already been drawn for this present
-                var raffleExists = await dbContext.Winner.AnyAsync(w => w.PresentId == presentId);
-                if (raffleExists)
+                foreach (var card in cards)
                 {
-                    return new Result<Card>
-                    {
-                        Success = false,
-                        Message = "Cannot purchase ticket: raffle already completed for this present.",
-                        Data = null
-                    };
+                    card.LotteryId = lottery.Id;
+                    card.Lottery = lottery;
+                    card.UnitPrice = present.Price;
+                    card.Present = present;
                 }
 
                 dbContext.Card.AddRange(cards);
                 await dbContext.SaveChangesAsync();
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync();
+                }
 
                 return new Result<Card>
                 {
@@ -353,7 +561,8 @@ namespace Project.Dal
         {
             var query = dbContext.Card
                 .Include(card => card.Present)
-                .Where(card => card.CreatedBy == userId && card.IsActive && !card.IsDeleted);
+                .Include(card => card.Lottery)
+                .Where(card => card.UserId == userId && card.IsActive && !card.IsDeleted);
             if (isPaid.HasValue)
             {
                 query = query.Where(card => card.IsPaid == isPaid.Value);
@@ -365,10 +574,19 @@ namespace Project.Dal
 
         public async Task<Result<Card>> DeleteCardAsync(int cardId, int userId)
         {
-            var card = await dbContext.Card.FirstOrDefaultAsync(item => item.Id == cardId && item.CreatedBy == userId);
+            var card = await dbContext.Card.FirstOrDefaultAsync(item => item.Id == cardId && item.UserId == userId);
             if (card == null)
             {
                 return new Result<Card> { Success = false, Message = "Card not found.", Data = null };
+            }
+            if (await dbContext.Winner.IgnoreQueryFilters().AnyAsync(winner => winner.CardId == cardId))
+            {
+                return new Result<Card>
+                {
+                    Success = false,
+                    Message = "Cannot delete this card because a Winner references it.",
+                    Data = null
+                };
             }
             if (card.IsPaid)
             {
@@ -390,12 +608,11 @@ namespace Project.Dal
 
             var cards = await dbContext.Card
                 .Include(card => card.Present)
+                .Include(card => card.Lottery)
                 .Where(card =>
-                    card.CreatedBy == userId &&
+                    card.UserId == userId &&
                     card.IsActive &&
-                    !card.IsDeleted &&
-                    card.Present.IsActive &&
-                    !card.Present.IsDeleted)
+                    !card.IsDeleted)
                 .ToListAsync();
             if (cards.Count == 0)
             {
@@ -403,6 +620,21 @@ namespace Project.Dal
             }
 
             var unpaidCards = cards.Where(card => !card.IsPaid).ToList();
+            if (unpaidCards.Count > 0)
+            {
+                var openLottery = await lotteryDal.GetOpenLotteryAsync();
+                if (openLottery == null || unpaidCards.Any(card => card.LotteryId != openLottery.Id))
+                {
+                    return new Result<Card>
+                    {
+                        Success = false,
+                        ErrorCode = "LOTTERY_CLOSED_FOR_CARD",
+                        Message = "One or more cards belong to a lottery that is not open for payments.",
+                        Data = null
+                    };
+                }
+            }
+
             if (unpaidCards.Count == 0)
             {
                 return new Result<Card>
@@ -413,13 +645,13 @@ namespace Project.Dal
                 };
             }
 
-            var expectedAmount = unpaidCards.Sum(card => (decimal)card.Present.Price);
+            var expectedAmount = unpaidCards.Sum(card => (decimal)card.UnitPrice);
             if (amount != expectedAmount)
             {
                 return new Result<Card>
                 {
                     Success = false,
-                    Message = "The submitted amount does not match the current unpaid-card total.",
+                    Message = "The submitted amount does not match the frozen unpaid-card total.",
                     Data = null
                 };
             }
@@ -428,6 +660,7 @@ namespace Project.Dal
             foreach (var card in unpaidCards)
             {
                 card.IsPaid = true;
+                card.PaidAt = now;
                 card.UpdatedAt = now;
             }
 

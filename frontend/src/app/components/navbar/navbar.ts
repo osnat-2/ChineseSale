@@ -1,13 +1,13 @@
 import { Component, computed, ElementRef, inject, ViewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { CommonModule } from '@angular/common';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { AuthService } from '../../services/authService/auth-service';
 import { Language, LanguageService } from '../../i18n/language.service';
+import { PrimeUiModule } from '../../prime-ui.module';
 
 @Component({
   selector: 'app-navbar',
-  imports: [RouterLink, RouterLinkActive, CommonModule, TranslatePipe],
+  imports: [RouterLink, RouterLinkActive, TranslatePipe, PrimeUiModule],
   templateUrl: './navbar.html',
   styleUrl: './navbar.scss',
 })

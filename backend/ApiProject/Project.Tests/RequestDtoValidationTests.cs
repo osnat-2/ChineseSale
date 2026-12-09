@@ -23,6 +23,68 @@ public class RequestDtoValidationTests
     }
 
     [Fact]
+    public void PasswordDtos_EnforceSharedSetAndLoginLengthRules()
+    {
+        var shortPassword = Validate(ValidUserDto("short7"));
+        var longPassword = Validate(ValidUserDto(new string('x', 101)));
+        var managedCreate = Validate(new ManagedUserCreateDto
+        {
+            Name = "Managed User",
+            Phone = "123456789",
+            Email = "managed@example.com",
+            Password = "short7",
+            RoleId = 1
+        });
+        var managedUpdate = Validate(new ManagedUserUpdateDto
+        {
+            Name = "Managed User",
+            Phone = "123456789",
+            Email = "managed@example.com",
+            Password = "short7",
+            RoleId = 1
+        });
+        var whitespacePassword = Validate(new ManagedUserUpdateDto
+        {
+            Name = "Managed User",
+            Phone = "123456789",
+            Email = "managed@example.com",
+            Password = new string(' ', PasswordRules.MinLength),
+            RoleId = 1
+        });
+        var profileUpdate = Validate(new UserProfileUpdateDto
+        {
+            Name = "Test User",
+            Phone = "123456789",
+            Email = "test@example.com",
+            Password = "short7"
+        });
+        var shortLogin = Validate(new LoginRequestDto
+        {
+            Email = "test@example.com",
+            Password = "old"
+        });
+        var longLogin = Validate(new LoginRequestDto
+        {
+            Email = "test@example.com",
+            Password = new string('x', 101)
+        });
+
+        Assert.Contains(shortPassword, error => error.MemberNames.Contains(nameof(UserDto.Password)));
+        Assert.Contains(longPassword, error => error.MemberNames.Contains(nameof(UserDto.Password)));
+        Assert.Contains(managedCreate, error => error.MemberNames.Contains(nameof(ManagedUserCreateDto.Password)));
+        Assert.Contains(managedUpdate, error => error.MemberNames.Contains(nameof(ManagedUserUpdateDto.Password)));
+        Assert.Contains(whitespacePassword, error => error.MemberNames.Contains(nameof(ManagedUserUpdateDto.Password)));
+        Assert.Contains(profileUpdate, error => error.MemberNames.Contains(nameof(UserProfileUpdateDto.Password)));
+        Assert.DoesNotContain(shortLogin, error => error.MemberNames.Contains(nameof(LoginRequestDto.Password)));
+        Assert.Contains(longLogin, error => error.MemberNames.Contains(nameof(LoginRequestDto.Password)));
+        Assert.False(Project.Validators.Validator.ValidPassword("short7"));
+        Assert.False(Project.Validators.Validator.ValidPassword(new string(' ', PasswordRules.MinLength)));
+        Assert.False(Project.Validators.Validator.ValidPassword(new string('x', 101)));
+        Assert.True(Project.Validators.Validator.ValidPassword("longpass"));
+        Assert.True(Project.Validators.Validator.ValidLoginPassword("old"));
+    }
+
+    [Fact]
     public void UserDto_RejectsNameShorterThanRegistrationFormMinimum()
     {
         var errors = Validate(new UserDto
@@ -171,5 +233,13 @@ public class RequestDtoValidationTests
         ImageUrl = "/uploads/presents/0123456789abcdef0123456789abcdef.png",
         Quantity = 1,
         Price = 10
+    };
+
+    private static UserDto ValidUserDto(string password) => new()
+    {
+        Name = "Test User",
+        Phone = "123456789",
+        Email = "test@example.com",
+        Password = password
     };
 }

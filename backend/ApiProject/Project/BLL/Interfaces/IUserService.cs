@@ -16,5 +16,7 @@ namespace Project.Bll.Interfaces
         Task<Result<User>> CreateManagedUserAsync(ManagedUserCreateDto userDto, int createdBy);
         Task<Result<User>> UpdateManagedUserAsync(int id, ManagedUserUpdateDto userDto);
         Task<Result<User>> DeleteManagedUserAsync(int id);
+        Task<Result<User>> GetUserProfileAsync(int userId);
+        Task<Result<User>> UpdateUserProfileAsync(int userId, UserProfileUpdateDto profileDto);
     }
 }

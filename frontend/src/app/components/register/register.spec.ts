@@ -3,7 +3,8 @@ import { fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { UserService } from '../../services/userService/user-service';
 
 import { Register } from './register';
@@ -16,6 +17,7 @@ describe('Register', () => {
   let returnUrl: string | null;
 
   beforeEach(async () => {
+    window.localStorage.setItem('chinese-sale-language', 'en');
     returnUrl = null;
     userService = jasmine.createSpyObj<UserService>('UserService', ['register']);
     await TestBed.configureTestingModule({
@@ -66,4 +68,49 @@ describe('Register', () => {
       queryParams: { returnUrl: '/payment' },
     });
   }));
+
+  it('uses the server phone rule and requires an eight-character password', () => {
+    component.registerForm.setValue({
+      name: 'A Customer',
+      email: 'customer@example.com',
+      phone: '12345678',
+      password: '1234567',
+    });
+    expect(component.registerForm.invalid).toBeTrue();
+
+    component.registerForm.setValue({
+      name: 'A Customer',
+      email: 'customer@example.com',
+      phone: '123-45678',
+      password: '12345678',
+    });
+    expect(component.registerForm.valid).toBeTrue();
+  });
+
+  it('shows the specific server message when the email already exists', () => {
+    userService.register.and.returnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 400,
+        error: {
+          success: false,
+          message: 'An account with this email already exists.',
+          data: null,
+        },
+      })),
+    );
+    component.registerForm.setValue({
+      name: 'A Customer',
+      email: 'customer@example.com',
+      phone: '123-45678',
+      password: '12345678',
+    });
+
+    component.register();
+    fixture.detectChanges();
+
+    expect(component.errorMessage).toBe('auth.emailAlreadyExists');
+    expect(fixture.nativeElement.textContent).toContain(
+      'An account with this email already exists.'
+    );
+  });
 });

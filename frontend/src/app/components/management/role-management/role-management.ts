@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,11 +5,15 @@ import { roleModel } from '../../../models/role';
 import { RoleInput, RoleService } from '../../../services/roleService/role-service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { hasApiResponseMessage } from '../../../models/api-message';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { ManagementDialogComponent } from '../management-dialog/management-dialog';
+import { PrimeUiModule } from '../../../prime-ui.module';
+import { CheckboxModule } from 'primeng/checkbox';
+import { TagModule } from 'primeng/tag';
+import { Search } from '../../search/search';
 
 @Component({
   selector: 'app-role-management',
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, CdkTrapFocus],
+  imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search],
   templateUrl: './role-management.html',
   styleUrl: './role-management.scss',
 })

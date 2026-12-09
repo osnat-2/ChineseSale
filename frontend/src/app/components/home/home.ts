@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { RouterLink } from '@angular/router';
@@ -6,7 +5,7 @@ import { AuthService } from '../../services/authService/auth-service';
 
 @Component({
   selector: 'app-home',
-  imports: [CommonModule, RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

@@ -1,83 +1,48 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { presentModel } from '../../models/present';
-import { winnerModel } from '../../models/winner';
-import { PresentService } from '../../services/presentService/present-service';
+import { winnerResultModel } from '../../models/winner';
+import { readHttpErrorMessage } from '../../models/api-message';
+import { PresentImageUrlPipe } from '../../services/presentService/present-image-url.pipe';
 import { WinnerService } from '../../services/winnerService/winner-service';
-import { Result } from '../../models/result';
-import { hasApiResponseMessage, readHttpErrorMessage } from '../../models/api-message';
 
-// Raffle Component - Draw winners and display raffle results
 @Component({
   selector: 'app-winner',
-  imports: [CommonModule, TranslatePipe],
+  imports: [TranslatePipe, PresentImageUrlPipe],
   templateUrl: './winner.html',
   styleUrl: './winner.scss',
 })
-export class Winner {
-  presents: presentModel[] = [];
-  selectedPresentId: number | null = null;
-  latestWinner: winnerModel | null = null;
-  loading = false;
-  drawing = false;
-  errorMessage = '';
-  successMessage = '';
+export class Winner implements OnInit {
+  private readonly winnerService = inject(WinnerService);
 
-  constructor(
-    private readonly presentService: PresentService,
-    private readonly winnerService: WinnerService
-  ) {}
+  results: winnerResultModel[] = [];
+  loading = true;
+  errorMessage = '';
 
   ngOnInit(): void {
-    this.loadPresents();
+    this.loadResults();
   }
 
-  loadPresents(): void {
+  imageFallback(event: Event): void {
+    (event.target as HTMLImageElement).src = 'assets/present-placeholder.svg';
+  }
+
+  loadResults(): void {
     this.loading = true;
     this.errorMessage = '';
-    this.presentService.getAllPresents().subscribe({
+    this.winnerService.getResults().subscribe({
       next: (response) => {
-        this.presents = response.data ?? [];
-        this.loading = false;
-      },
-      error: () => {
-        this.errorMessage = 'winner.loadFailed';
-        this.loading = false;
-      }
-    });
-  }
-
-  isDrawn(presentId: number): boolean {
-    return this.winnerService.isDrawn(presentId);
-  }
-
-  drawSelected(): void {
-    if (this.selectedPresentId === null || this.drawing || this.isDrawn(this.selectedPresentId)) {
-      return;
-    }
-
-    this.drawing = true;
-    this.errorMessage = '';
-    this.successMessage = '';
-    this.winnerService.drawWinner(this.selectedPresentId).subscribe({
-      next: (response: Result<winnerModel>) => {
-        const winner = response.data?.[0];
-        if (!response.success || !winner) {
-          this.errorMessage = hasApiResponseMessage(response) ? '' : 'winner.drawFailed';
-          this.drawing = false;
-          return;
+        if (!response.success) {
+          this.errorMessage = 'winner.loadFailed';
+          this.results = [];
+        } else {
+          this.results = response.data ?? [];
         }
-
-        this.winnerService.markDrawn(this.selectedPresentId!, winner);
-        this.latestWinner = winner;
-        this.successMessage = hasApiResponseMessage(response) ? '' : 'winner.drawSuccess';
-        this.drawing = false;
+        this.loading = false;
       },
       error: (error: unknown) => {
-        this.errorMessage = readHttpErrorMessage(error) ? '' : 'winner.drawFailed';
-        this.drawing = false;
-      }
+        this.errorMessage = readHttpErrorMessage(error) ?? 'winner.loadFailed';
+        this.loading = false;
+      },
     });
   }
 }

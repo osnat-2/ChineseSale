@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { cardModel } from '../../models/card';
 import { presentModel } from '../../models/present';
 import { CardService } from '../../services/cardService/card-service';
+import { LanguageService } from '../../i18n/language.service';
 
 import { Payment } from './payment';
 
@@ -14,6 +15,7 @@ describe('Payment', () => {
   let cardService: jasmine.SpyObj<CardService>;
 
   beforeEach(async () => {
+    window.localStorage.setItem('chinese-sale-language', 'en');
     cardService = jasmine.createSpyObj<CardService>(
       'CardService',
       ['getMyCards', 'processDevelopmentPayment']
@@ -34,8 +36,11 @@ describe('Payment', () => {
 
     fixture = TestBed.createComponent(Payment);
     component = fixture.componentInstance;
+    TestBed.inject(LanguageService).setLanguage('en');
     fixture.detectChanges();
   });
+
+  afterEach(() => window.localStorage.removeItem('chinese-sale-language'));
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -44,6 +49,7 @@ describe('Payment', () => {
   it('submits validated card details with the displayed total and clears them afterward', () => {
     component.cards = [makeCard(1, 25), makeCard(1, 25), makeCard(2, 10)];
     component.cards[0].present!.categoryName = 'Books';
+    component.cards[0].present!.price = 999;
     fillValidPaymentDetails(component);
 
     expect(component.amountDue).toBe(60);
@@ -98,13 +104,29 @@ describe('Payment', () => {
     expect(component.paymentForm.getRawValue().securityCode).toBe('');
   });
 
-  it('does not show an unverified subtotal when a card has no verified price', () => {
+  it('does not show an unverified subtotal when a card has no valid frozen price', () => {
     const card = makeCard(1, 0);
     card.present = undefined;
+    card.unitPrice = Number.NaN;
     component.cards = [card];
 
     expect(component.canPay).toBeFalse();
     expect(component.checkoutGroups[0].subtotal).toBeNull();
+  });
+
+  it('shows a closed-lottery payment response distinctly', () => {
+    component.cards = [makeCard(1, 25)];
+    fillValidPaymentDetails(component);
+    cardService.processDevelopmentPayment.and.returnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 400,
+        error: { errorCode: 'LOTTERY_CLOSED_FOR_CARD' },
+      }))
+    );
+
+    component.pay();
+
+    expect(component.errorMessage).toBe('payment.lotteryClosed');
   });
 
   it('preserves checkout items and offers retry after a refresh error', () => {
@@ -138,6 +160,10 @@ function makeCard(id: number, price: number): cardModel {
   card.id = id;
   card.presentId = id;
   card.present = present;
+  card.unitPrice = price;
+  card.lotteryId = 1;
+  card.year = 2026;
+  card.userId = 3;
   card.isPaid = false;
   return card;
 }

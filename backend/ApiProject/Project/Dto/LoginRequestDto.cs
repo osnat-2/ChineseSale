@@ -9,6 +9,7 @@ namespace Project.Dto
         public string Email { get; set; } = string.Empty;
 
         [Required]
+        [StringLength(PasswordRules.MaxLength)]
         public string Password { get; set; } = string.Empty;
     }
 }

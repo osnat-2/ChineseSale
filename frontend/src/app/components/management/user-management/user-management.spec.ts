@@ -69,11 +69,11 @@ describe('UserManagement', () => {
   it('opens create and update forms in a modal', () => {
     component.openAddForm();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
 
     component.openEditForm(makeUser());
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#user-form-title')?.textContent).toContain('Edit user');
     expect(fixture.nativeElement.querySelector('input[name="isActive"]')).toBeTruthy();
   });
@@ -106,7 +106,8 @@ describe('UserManagement', () => {
     expect(userService.deleteUser).not.toHaveBeenCalled();
     component.requestDelete(5);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alertdialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="alertdialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#delete-user-title')?.textContent).toContain('Delete user');
     component.deleteUser(5);
     expect(userService.deleteUser).toHaveBeenCalledWith(5);
   });

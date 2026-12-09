@@ -7,6 +7,9 @@ namespace Project.Models
         [Required]
         public DateOnly Time { get; set; }
         [Required]
+        public LotteryStatus Status { get; set; } = LotteryStatus.Open;
+        public DateTime? DrawnAt { get; set; }
+        [Required]
         public bool IsMadeOut { get; set; }
     }
 }

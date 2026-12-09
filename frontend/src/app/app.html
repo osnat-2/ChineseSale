@@ -1,5 +1,15 @@
 
 <app-navbar />
+<p-toast
+  position="bottom-center"
+  styleClass="api-message-toast"
+  (onClose)="apiMessages.onToastClose()" />
 <div class="app-content">
   <router-outlet />
 </div>
+<footer class="site-footer">
+  <span>
+    {{ currentYear }} Chinese Sale. All rights reserved.
+    <i  class="footer-copyright-icon" aria-hidden="true">&copy;</i>
+  </span>
+</footer>

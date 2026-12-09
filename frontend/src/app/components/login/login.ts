@@ -1,15 +1,16 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UserService } from '../../services/userService/user-service';
 import { HttpService } from '../../services/httpService/http-service';
 import { AuthService } from '../../services/authService/auth-service';
+import { PrimeUiModule } from '../../prime-ui.module';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-login',
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, TranslatePipe],
+  imports: [RouterLink, ReactiveFormsModule, TranslatePipe, PrimeUiModule],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -23,6 +24,7 @@ export class Login {
 
   loginForm!: FormGroup;
   errorMessage: string = '';
+  errorMessageParams: Record<string, string | number> = {};
   isLoading: boolean = false;
 
   ngOnInit(): void {
@@ -49,6 +51,7 @@ export class Login {
     }
 
     this.errorMessage = '';
+    this.errorMessageParams = {};
     this.isLoading = true;
 
     const { email, password } = this.loginForm.value;
@@ -73,11 +76,22 @@ export class Login {
         const returnUrl = this.getSafeReturnUrl(this.returnUrl);
         void this.router.navigateByUrl(returnUrl ?? defaultUrl);
       },
-      error: (error) => {
+      error: (error: unknown) => {
         this.isLoading = false;
         this.authService.clearToken();
+        if (error instanceof HttpErrorResponse && error.status === 429) {
+          const retryAfter = this.getRetryAfterSeconds(error);
+          this.errorMessage = retryAfter === null
+            ? 'auth.tooManyAttempts'
+            : 'auth.tooManyAttemptsWithRetry';
+          this.errorMessageParams = retryAfter === null ? {} : { seconds: retryAfter };
+          return;
+        }
+
         this.errorMessage =
-          error?.status === 401 ? 'auth.invalidCredentials' : 'auth.loginTryAgain';
+          error instanceof HttpErrorResponse && error.status === 401
+            ? 'auth.invalidCredentials'
+            : 'auth.loginTryAgain';
       },
     });
   }
@@ -125,5 +139,15 @@ export class Login {
     } catch {
       return null;
     }
+  }
+
+  private getRetryAfterSeconds(error: HttpErrorResponse): number | null {
+    const header = error.headers.get('Retry-After');
+    if (header === null) {
+      return null;
+    }
+
+    const seconds = Number(header);
+    return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
   }
 }

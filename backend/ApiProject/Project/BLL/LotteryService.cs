@@ -20,6 +20,17 @@ namespace Project.Bll
         public Task<Result<Lottery>> GetLotteriesAsync() =>
             _lotteryDal.GetLotteriesAsync();
 
+        public async Task<LotteryOpenDto> GetOpenLotteryAsync()
+        {
+            var lottery = await _lotteryDal.GetOpenLotteryAsync();
+            return new LotteryOpenDto
+            {
+                IsOpen = lottery != null,
+                LotteryId = lottery?.Id,
+                Year = lottery?.Time.Year
+            };
+        }
+
         public Task<Result<Lottery>> AddLotteryAsync(LotteryDto lotteryDto)
         {
             if (lotteryDto == null || lotteryDto.Time == default)

@@ -1,4 +1,5 @@
-import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
@@ -6,6 +7,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { Catalog } from './catalog';
 import { AuthService } from '../../services/authService/auth-service';
 import { CardService } from '../../services/cardService/card-service';
+import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { PresentService } from '../../services/presentService/present-service';
 import { CategoryService } from '../../services/categoryService/category-service';
 import { LanguageService } from '../../i18n/language.service';
@@ -17,6 +19,9 @@ describe('Catalog', () => {
   const presentService = { getAllPresents: jasmine.createSpy().and.returnValue(of({ success: true, data: [] })) };
   const categoryService = { getAllCategories: jasmine.createSpy().and.returnValue(of({ success: true, data: [] })) };
   const cardService = { addCard: jasmine.createSpy().and.returnValue(of('Card added successfully.')) };
+  const lotteryService = {
+    getOpenLottery: jasmine.createSpy().and.returnValue(of({ isOpen: true, lotteryId: 1, year: 2026 })),
+  };
   const isAuthenticated = signal(false);
 
   const createPresent = (id: number): presentModel => ({
@@ -33,16 +38,23 @@ describe('Catalog', () => {
 
   beforeEach(async () => {
     window.localStorage.setItem('chinese-sale-language', 'en');
+    presentService.getAllPresents.calls.reset();
+    categoryService.getAllCategories.calls.reset();
+    cardService.addCard.calls.reset();
+    lotteryService.getOpenLottery.calls.reset();
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [] }));
     categoryService.getAllCategories.and.returnValue(of({ success: true, data: [] }));
     cardService.addCard.and.returnValue(of('Card added successfully.'));
+    lotteryService.getOpenLottery.and.returnValue(of({ isOpen: true, lotteryId: 1, year: 2026 }));
     isAuthenticated.set(false);
     await TestBed.configureTestingModule({
       imports: [Catalog],
       providers: [
+        provideHttpClient(),
         { provide: PresentService, useValue: presentService },
         { provide: CategoryService, useValue: categoryService },
         { provide: CardService, useValue: cardService },
+        { provide: LotteryService, useValue: lotteryService },
         { provide: AuthService, useValue: { isAuthenticated } },
         provideRouter([])
       ]
@@ -144,9 +156,30 @@ describe('Catalog', () => {
     expect(fixture.nativeElement.textContent).toContain('Present 2');
     expect(fixture.nativeElement.textContent).toContain('Home goods');
     expect(presentService.getAllPresents).toHaveBeenCalledWith({
+      categoryId: undefined,
       sortBy: 'name',
       sortDirection: 'asc',
     });
+  });
+
+  it('applies the latest search value when filters are submitted before debounce', () => {
+    const present = createPresent(1);
+    const otherPresent = { ...createPresent(2), name: 'Handmade gift' };
+    presentService.getAllPresents.and.returnValue(of({
+      success: true,
+      data: [present, otherPresent],
+    }));
+    component.loadPresents();
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#catalog-search') as HTMLInputElement;
+    input.value = 'handmade';
+    input.dispatchEvent(new Event('input'));
+    component.applyFilters();
+    fixture.detectChanges();
+
+    expect(component.search).toBe('handmade');
+    expect(component.filteredPresents).toEqual([otherPresent]);
   });
 
   it('clears only the search query and reapplies the other selected filters', () => {
@@ -197,19 +230,20 @@ describe('Catalog', () => {
     presentService.getAllPresents.and.returnValue(throwError(() => new Error('offline')));
     component.loadPresents();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Unable to load the catalogue.');
+    expect(fixture.nativeElement.textContent).toContain('Unable to load the catalog. Please try again.');
 
     TestBed.inject(LanguageService).setLanguage('he');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('לא ניתן לטעון את הקטלוג. נסו שוב.');
   });
 
-  it('does not show add-to-basket buttons to anonymous visitors', () => {
+  it('shows sign-in links but no add buttons to anonymous visitors', () => {
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(1)] }));
     component.loadPresents();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.add-to-basket')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button.add-to-basket')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.sign-in-to-add')).toBeTruthy();
   });
 
   it('shows one add-to-basket button per present to authenticated users', () => {
@@ -221,70 +255,84 @@ describe('Catalog', () => {
     component.loadPresents();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.add-to-basket').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('button.add-to-basket').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.purchase-controls input[type="number"]').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('places the add button beside the present name below the image', () => {
+  it('disables purchase actions when no lottery is open', () => {
+    isAuthenticated.set(true);
+    lotteryService.getOpenLottery.and.returnValue(of({ isOpen: false, lotteryId: null, year: null }));
+    presentService.getAllPresents.and.returnValue(of({
+      success: true,
+      data: [createPresent(1)],
+    }));
+    component.loadOpenLottery();
+    component.loadPresents();
+    fixture.detectChanges();
+
+    expect(component.canPurchase).toBeFalse();
+    expect((fixture.nativeElement.querySelector('button.add-to-basket') as HTMLButtonElement).disabled)
+      .toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('No lottery is open for ticket purchases right now.');
+  });
+
+  it('keeps the quantity selector and add action inside each present card', () => {
     isAuthenticated.set(true);
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(1)] }));
     component.loadPresents();
     fixture.detectChanges();
 
     const card = fixture.nativeElement.querySelector('.present-card') as HTMLElement;
-    const image = card.querySelector('img') as HTMLImageElement;
-    const title = card.querySelector('.present-title-row h2') as HTMLHeadingElement;
-    const button = card.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement;
-
-    expect(image.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(title.parentElement).toBe(button.parentElement);
-    expect(card.querySelector('.purchase-controls input')).toBeNull();
+    expect(card.querySelector('.purchase-controls input[type="number"]')).toBeTruthy();
+    expect(card.querySelector('.purchase-controls button[type="submit"]')).toBeTruthy();
+    expect(card.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('opens the quantity dialog without adding the present yet', () => {
+  it('increments and decrements the inline quantity without crossing its limits', () => {
     isAuthenticated.set(true);
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(7)] }));
     component.loadPresents();
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.add-to-basket') as HTMLButtonElement).click();
+    const buttons = fixture.nativeElement.querySelectorAll('.number-stepper button') as NodeListOf<HTMLButtonElement>;
+    expect(buttons[0].disabled).toBeTrue();
+    buttons[1].click();
     fixture.detectChanges();
+    expect(component.quantityFor(7)).toBe(2);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(component.quantityFor(7)).toBe(1);
 
-    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('[role="dialog"] input[type="number"]')).toBeTruthy();
-    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[role="dialog"] input[type="number"]'));
-    expect(cardService.addCard).not.toHaveBeenCalled();
+    component.quantities[7] = component.maximumQuantity;
+    fixture.detectChanges();
+    expect(buttons[1].disabled).toBeTrue();
+    component.adjustQuantity(7, 1);
+    expect(component.quantityFor(7)).toBe(component.maximumQuantity);
   });
 
-  it('does not repeat the endpoint success message inline after adding from the dialog', fakeAsync(() => {
+  it('does not repeat the endpoint success message inline after adding from a present card', () => {
     isAuthenticated.set(true);
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(7)] }));
     component.loadPresents();
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('.purchase-controls button[type="submit"]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.catalog-dialog-add') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    tick();
 
     expect(cardService.addCard).toHaveBeenCalledWith({ presentId: 7, quantity: 1 });
     expect(component.addCardSuccessMessage).toBe('');
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.present-title-row .add-to-basket'));
-  }));
+  });
 
   it('adds the chosen quantity from a catalogue card', () => {
     isAuthenticated.set(true);
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(7)] }));
     component.loadPresents();
+    component.quantities[7] = 4;
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    const quantityInput = fixture.nativeElement.querySelector('[role="dialog"] .quantity-control input') as HTMLInputElement;
-    quantityInput.value = '4';
-    quantityInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.catalog-dialog-add') as HTMLButtonElement).click();
+    const card = fixture.nativeElement.querySelector('.present-card') as HTMLElement;
+    (card.querySelector('.purchase-controls button[type="submit"]') as HTMLButtonElement).click();
 
     expect(cardService.addCard).toHaveBeenCalledWith({ presentId: 7, quantity: 4 });
   });
@@ -293,22 +341,17 @@ describe('Catalog', () => {
     isAuthenticated.set(true);
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(7)] }));
     component.loadPresents();
+    component.quantities[7] = 101;
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    const quantityInput = fixture.nativeElement.querySelector('[role="dialog"] .quantity-control input') as HTMLInputElement;
-    quantityInput.value = '101';
-    quantityInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement.querySelector('.catalog-dialog-add') as HTMLButtonElement).disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('[role="dialog"] .quantity-error')?.textContent).toContain(
+    const card = fixture.nativeElement.querySelector('.present-card') as HTMLElement;
+    expect((card.querySelector('.purchase-controls button[type="submit"]') as HTMLButtonElement).disabled).toBeTrue();
+    expect(card.querySelector('.purchase-controls .quantity-error')?.textContent).toContain(
       'Choose a quantity from 1 to 100.'
     );
   });
 
-  it('disables basket actions while an add request is pending', () => {
+  it('disables the card actions while an add request is pending', () => {
     const pendingResponse = new Subject<string>();
     isAuthenticated.set(true);
     cardService.addCard.and.returnValue(pendingResponse);
@@ -316,9 +359,9 @@ describe('Catalog', () => {
     component.loadPresents();
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.catalog-dialog-add') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector(
+      '.purchase-controls button[type="submit"]'
+    ) as HTMLButtonElement;
     button.click();
     fixture.detectChanges();
 
@@ -332,7 +375,7 @@ describe('Catalog', () => {
     expect(button.disabled).toBeFalse();
   });
 
-  it('keeps the dialog open and shows the translated error when adding fails', () => {
+  it('shows add errors inline on the matching present card', () => {
     isAuthenticated.set(true);
     cardService.addCard.and.returnValue(
       throwError(() => new HttpErrorResponse({ error: 'This present is no longer available.' }))
@@ -341,44 +384,14 @@ describe('Catalog', () => {
     component.loadPresents();
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.catalog-dialog-add') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector(
+      '.purchase-controls button[type="submit"]'
+    ) as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.purchase-controls [role="alert"]')?.textContent).toContain(
       'The card could not be added. Please try again.'
     );
-    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeTruthy();
-  });
-
-  it('closes the dialog using the cancel button without adding a card', () => {
-    isAuthenticated.set(true);
-    presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(1)] }));
-    component.loadPresents();
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.catalog-dialog-cancel') as HTMLButtonElement).click();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
-    expect(cardService.addCard).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.present-title-row .add-to-basket'));
-  });
-
-  it('closes the dialog with Escape', () => {
-    isAuthenticated.set(true);
-    presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(1)] }));
-    component.loadPresents();
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.present-title-row .add-to-basket') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    fixture.nativeElement.querySelector('[role="dialog"]').dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
-    );
-    fixture.detectChanges();
-
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 });

@@ -48,15 +48,31 @@ namespace Project.Migrations
                     b.Property<bool>("IsPaid")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LotteryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("PresentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnitPrice")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PresentId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("LotteryId", "PresentId", "IsPaid");
 
                     b.ToTable("Card");
                 });
@@ -113,6 +129,9 @@ namespace Project.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DrawnAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -121,6 +140,9 @@ namespace Project.Migrations
 
                     b.Property<bool>("IsMadeOut")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
                     b.Property<DateOnly>("Time")
                         .HasColumnType("date");
@@ -131,6 +153,84 @@ namespace Project.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Lottery");
+                });
+
+            modelBuilder.Entity("Project.Models.LotteryPresent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DonorName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("DrawnAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LotteryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PresentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PresentName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TicketsSold")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WinnersCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WinnersDrawn")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PresentId");
+
+                    b.HasIndex("LotteryId", "PresentId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("LotteryPresent");
                 });
 
             modelBuilder.Entity("Project.Models.Present", b =>
@@ -313,6 +413,9 @@ namespace Project.Migrations
                     b.Property<int>("LotteryId")
                         .HasColumnType("int");
 
+                    b.Property<int>("LotteryPresentId")
+                        .HasColumnType("int");
+
                     b.Property<int>("PresentId")
                         .HasColumnType("int");
 
@@ -321,9 +424,13 @@ namespace Project.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CardId");
+                    b.HasIndex("CardId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.HasIndex("LotteryId");
+
+                    b.HasIndex("LotteryPresentId");
 
                     b.HasIndex("PresentId");
 
@@ -332,13 +439,46 @@ namespace Project.Migrations
 
             modelBuilder.Entity("Project.Models.Card", b =>
                 {
+                    b.HasOne("Project.Models.Lottery", "Lottery")
+                        .WithMany()
+                        .HasForeignKey("LotteryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Project.Models.Present", "Present")
                         .WithMany()
                         .HasForeignKey("PresentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Project.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lottery");
+
                     b.Navigation("Present");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Project.Models.LotteryPresent", b =>
+                {
+                    b.HasOne("Project.Models.Lottery", "Lottery")
+                        .WithMany()
+                        .HasForeignKey("LotteryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Project.Models.Present", null)
+                        .WithMany()
+                        .HasForeignKey("PresentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lottery");
                 });
 
             modelBuilder.Entity("Project.Models.Present", b =>
@@ -377,6 +517,12 @@ namespace Project.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Project.Models.LotteryPresent", "LotteryPresent")
+                        .WithMany()
+                        .HasForeignKey("LotteryPresentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Project.Models.Present", "Present")
                         .WithMany()
                         .HasForeignKey("PresentId")
@@ -386,6 +532,8 @@ namespace Project.Migrations
                     b.Navigation("Card");
 
                     b.Navigation("Lottery");
+
+                    b.Navigation("LotteryPresent");
 
                     b.Navigation("Present");
                 });

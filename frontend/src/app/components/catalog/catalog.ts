@@ -1,5 +1,4 @@
-import { CommonModule } from '@angular/common';
-import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, inject, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { categoryModel } from '../../models/category';
@@ -10,16 +9,23 @@ import { CardService } from '../../services/cardService/card-service';
 import { PresentQuery, PresentService } from '../../services/presentService/present-service';
 import { LocalizedCurrencyPipe } from '../../i18n/localized-currency.pipe';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { hasApiResponseMessage } from '../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorCode } from '../../models/api-message';
 import { PresentImageUrlPipe } from '../../services/presentService/present-image-url.pipe';
+import { PrimeUiModule } from '../../prime-ui.module';
+import { SelectModule } from 'primeng/select';
+import { Search } from '../search/search';
+import { LotteryService } from '../../services/lotteryService/lottery-service';
+import { OpenLotteryModel } from '../../models/lottery';
 
 @Component({
   selector: 'app-catalog',
-  imports: [CommonModule, FormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe],
+  imports: [FormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, PrimeUiModule, SelectModule, Search],
   templateUrl: './catalog.html',
   styleUrl: './catalog.scss'
 })
 export class Catalog {
+  @ViewChild(Search) private searchInput?: Search;
+
   presents: presentModel[] = [];
   categories: categoryModel[] = [];
   search = '';
@@ -30,27 +36,26 @@ export class Catalog {
   loading = true;
   errorMessage = '';
   categoryErrorMessage = '';
-  selectedPresent: presentModel | null = null;
   addingPresentId: number | null = null;
   quantities: Record<number, number | null> = {};
   addCardSuccessMessage = '';
   addCardErrorMessage = '';
+  addCardErrorPresentId: number | null = null;
+  openLottery: OpenLotteryModel | null = null;
+  openLotteryLoading = true;
+  openLotteryError = false;
   readonly maximumQuantity = 100;
-  private addDialogTrigger: HTMLButtonElement | null = null;
-
-  @ViewChild('quantityInput')
-  set quantityInput(input: ElementRef<HTMLInputElement> | undefined) {
-    input?.nativeElement.focus();
-  }
 
   private readonly presentService = inject(PresentService);
   private readonly categoryService = inject(CategoryService);
   private readonly cardService = inject(CardService);
+  private readonly lotteryService = inject(LotteryService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly isAuthenticated = inject(AuthService).isAuthenticated;
 
   ngOnInit(): void {
+    this.loadOpenLottery();
     const query = this.route.snapshot.queryParamMap;
     this.search = query.get('search') ?? '';
     this.loadedSearch = this.search.trim();
@@ -60,6 +65,26 @@ export class Catalog {
     this.sortDirection = query.get('sortDirection') === 'desc' ? 'desc' : 'asc';
     this.loadCategories();
     this.loadPresents();
+  }
+
+  get canPurchase(): boolean {
+    return !this.openLotteryLoading && this.openLottery?.isOpen === true;
+  }
+
+  loadOpenLottery(): void {
+    this.openLotteryLoading = true;
+    this.openLotteryError = false;
+    this.lotteryService.getOpenLottery().subscribe({
+      next: (status) => {
+        this.openLottery = status;
+        this.openLotteryLoading = false;
+      },
+      error: () => {
+        this.openLottery = null;
+        this.openLotteryError = true;
+        this.openLotteryLoading = false;
+      },
+    });
   }
 
   loadPresents(): void {
@@ -75,6 +100,11 @@ export class Catalog {
       next: (result) => {
         if (result.success) {
           this.presents = result.data ?? [];
+          for (const present of this.presents) {
+            if (this.quantities[present.id] === undefined) {
+              this.quantities[present.id] = 1;
+            }
+          }
           this.loadedSearch = this.search.trim();
           this.errorMessage = '';
         } else {
@@ -87,6 +117,13 @@ export class Catalog {
         this.loading = false;
       }
     });
+  }
+
+  applyFilters(): void {
+    if (this.searchInput) {
+      this.search = this.searchInput.searchControl.value;
+    }
+    this.loadPresents();
   }
 
   clearFilters(): void {
@@ -140,39 +177,11 @@ export class Catalog {
     return { returnUrl };
   }
 
-  openAddDialog(present: presentModel, trigger: HTMLButtonElement): void {
-    if (!this.isAuthenticated() || this.addingPresentId !== null) {
-      return;
-    }
-
-    this.addDialogTrigger = trigger;
-    this.selectedPresent = present;
-    this.addCardErrorMessage = '';
-    this.addCardSuccessMessage = '';
-  }
-
-  closeAddDialog(): void {
-    if (this.addingPresentId !== null) {
-      return;
-    }
-
-    this.selectedPresent = null;
-    this.addCardErrorMessage = '';
-    this.restoreAddDialogFocus();
-  }
-
-  handleAddDialogKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      this.closeAddDialog();
-    }
-  }
-
   addPresentToBasket(present: presentModel): void {
     const quantity = this.quantityFor(present.id);
     if (
       !this.isAuthenticated() ||
-      this.selectedPresent?.id !== present.id ||
+      !this.canPurchase ||
       this.addingPresentId !== null ||
       !this.isValidQuantity(quantity)
     ) {
@@ -182,33 +191,37 @@ export class Catalog {
     this.addingPresentId = present.id;
     this.addCardSuccessMessage = '';
     this.addCardErrorMessage = '';
+    this.addCardErrorPresentId = null;
 
     this.cardService.addCard({ presentId: present.id, quantity }).subscribe({
       next: (response) => {
         this.addCardSuccessMessage = hasApiResponseMessage(response) ? '' : 'card.addQuantitySuccess';
-        this.selectedPresent = null;
         this.addingPresentId = null;
-        this.restoreAddDialogFocus(true);
       },
-      error: () => {
-        this.addCardErrorMessage = 'card.addFailed';
+      error: (error: unknown) => {
+        this.addCardErrorMessage = readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
+          ? 'lottery.noOpenPurchases'
+          : 'card.addFailed';
+        this.addCardErrorPresentId = present.id;
         this.addingPresentId = null;
       }
     });
   }
 
-  private restoreAddDialogFocus(afterRender = false): void {
-    const trigger = this.addDialogTrigger;
-    this.addDialogTrigger = null;
-    if (afterRender) {
-      setTimeout(() => trigger?.focus());
-    } else {
-      trigger?.focus();
-    }
-  }
-
   quantityFor(presentId: number): number | null {
     return this.quantities[presentId] === undefined ? 1 : this.quantities[presentId];
+  }
+
+  adjustQuantity(presentId: number, adjustment: -1 | 1): void {
+    const quantity = this.quantityFor(presentId);
+    if (!this.isValidQuantity(quantity)) {
+      return;
+    }
+
+    const nextQuantity = quantity + adjustment;
+    if (this.isValidQuantity(nextQuantity)) {
+      this.quantities[presentId] = nextQuantity;
+    }
   }
 
   isQuantityValid(presentId: number): boolean {

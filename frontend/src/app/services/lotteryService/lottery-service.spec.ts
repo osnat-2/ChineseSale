@@ -22,36 +22,37 @@ describe('LotteryService', () => {
 
   it('loads annual lotteries', () => {
     service.getLotteries().subscribe();
-    const request = http.expectOne('https://localhost:7142/api/lottery');
+    const request = http.expectOne('http://localhost:7142/api/lottery');
     expect(request.request.method).toBe('GET');
     request.flush({ success: true, data: [] });
   });
 
   it('creates and updates an annual lottery using the DateOnly time field', () => {
     service.addLottery({ time: '2026-11-01' }).subscribe();
-    const createRequest = http.expectOne('https://localhost:7142/api/lottery');
+    const createRequest = http.expectOne('http://localhost:7142/api/lottery');
     expect(createRequest.request.method).toBe('POST');
     expect(createRequest.request.body).toEqual({ time: '2026-11-01' });
     createRequest.flush({ success: true, data: [{ id: 5, time: '2026-11-01', isMadeOut: false }] });
 
     service.updateLottery(5, { time: '2026-11-02' }).subscribe();
-    const updateRequest = http.expectOne('https://localhost:7142/api/lottery/5');
+    const updateRequest = http.expectOne('http://localhost:7142/api/lottery/5');
     expect(updateRequest.request.method).toBe('PUT');
     expect(updateRequest.request.body).toEqual({ time: '2026-11-02' });
     updateRequest.flush({ success: true, data: [{ id: 5, time: '2026-11-02', isMadeOut: false }] });
   });
 
-  it('processes all presents for an annual lottery', () => {
-    service.processLottery(5).subscribe();
-    const request = http.expectOne('https://localhost:7142/api/lottery/5/process');
-    expect(request.request.method).toBe('POST');
-    request.flush({ success: true, data: [] });
+  it('loads the open-lottery status without additional lottery data', () => {
+    service.getOpenLottery().subscribe();
+    const request = http.expectOne('http://localhost:7142/api/lottery/open');
+    expect(request.request.method).toBe('GET');
+    request.flush({ isOpen: true, lotteryId: 5, year: 2026 });
   });
 
-  it('posts a compatibility draw request for a present and selected lottery', () => {
-    service.drawWinner(12, 5).subscribe();
-    const request = http.expectOne('https://localhost:7142/api/lottery/draw/12?lotteryId=5');
+  it('draws the currently open lottery through the one-shot endpoint', () => {
+    service.drawOpenLottery().subscribe();
+    const request = http.expectOne('http://localhost:7142/api/lottery/draw');
     expect(request.request.method).toBe('POST');
-    request.flush({ success: true, data: [] });
+    expect(request.request.body).toEqual({});
+    request.flush({ lotteryId: 5, year: 2026, presents: [] });
   });
 });

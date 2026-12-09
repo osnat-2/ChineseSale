@@ -3,10 +3,12 @@
     <h1 class="auth-title">{{ 'auth.loginTitle' | translate }}</h1>
 
     <!-- Error Message -->
-    <div *ngIf="errorMessage" class="alert alert-error" role="alert">
-      <span class="alert-icon">⚠</span>
-      <p class="alert-text">{{ errorMessage | translate }}</p>
-    </div>
+    @if (errorMessage) {
+      <div class="alert alert-error" role="alert">
+        <span class="alert-icon">⚠</span>
+        <p class="alert-text">{{ errorMessage | translate:errorMessageParams }}</p>
+      </div>
+    }
 
     <!-- Login Form -->
     <form [formGroup]="loginForm" (ngSubmit)="login()" class="auth-form" [attr.aria-busy]="isLoading">
@@ -21,12 +23,18 @@
           [placeholder]="'auth.emailPlaceholder' | translate"
           [disabled]="isLoading"
           [attr.aria-invalid]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched ? 'true' : null"
-          [attr.aria-describedby]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched ? 'login-email-error' : null"
+          [attr.aria-describedby]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched ? 'login-email-error' : null" pInputText
         />
-        <div *ngIf="loginForm.get('email')?.invalid && loginForm.get('email')?.touched" id="login-email-error" class="error-message">
-          <span *ngIf="loginForm.get('email')?.hasError('required')">{{ 'auth.emailRequired' | translate }}</span>
-          <span *ngIf="loginForm.get('email')?.hasError('email')">{{ 'auth.emailInvalid' | translate }}</span>
-        </div>
+        @if (loginForm.get('email')?.invalid && loginForm.get('email')?.touched) {
+          <div id="login-email-error" class="error-message">
+            @if (loginForm.get('email')?.hasError('required')) {
+              <span>{{ 'auth.emailRequired' | translate }}</span>
+            }
+            @if (loginForm.get('email')?.hasError('email')) {
+              <span>{{ 'auth.emailInvalid' | translate }}</span>
+            }
+          </div>
+        }
       </div>
 
       <!-- Password Field -->
@@ -40,20 +48,25 @@
           [placeholder]="'auth.passwordPlaceholder' | translate"
           [disabled]="isLoading"
           [attr.aria-invalid]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched ? 'true' : null"
-          [attr.aria-describedby]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched ? 'login-password-error' : null"
+          [attr.aria-describedby]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched ? 'login-password-error' : null" pInputText
         />
-        <div *ngIf="loginForm.get('password')?.invalid && loginForm.get('password')?.touched" id="login-password-error" class="error-message">
-          <span *ngIf="loginForm.get('password')?.hasError('required')">{{ 'auth.passwordRequired' | translate }}</span>
-          <span *ngIf="loginForm.get('password')?.hasError('minlength')">{{ 'auth.passwordMin' | translate }}</span>
-        </div>
+        @if (loginForm.get('password')?.invalid && loginForm.get('password')?.touched) {
+          <div id="login-password-error" class="error-message">
+            @if (loginForm.get('password')?.hasError('required')) {
+              <span>{{ 'auth.passwordRequired' | translate }}</span>
+            }
+            @if (loginForm.get('password')?.hasError('minlength')) {
+              <span>{{ 'auth.passwordMin' | translate }}</span>
+            }
+          </div>
+        }
       </div>
 
       <!-- Submit Button -->
       <button
         type="submit"
         class="btn btn-primary"
-        [disabled]="loginForm.invalid || isLoading"
-      >
+        [disabled]="loginForm.invalid || isLoading" pButton>
         {{ isLoading ? ('auth.loggingIn' | translate) : ('auth.loginTitle' | translate) }}
       </button>
     </form>

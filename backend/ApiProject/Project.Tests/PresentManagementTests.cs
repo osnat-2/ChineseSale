@@ -195,6 +195,10 @@ public class PresentManagementTests
                     Id = 4,
                     PresentId = present.Id,
                     Present = present,
+                    LotteryId = 1,
+                    Lottery = new Lottery { Time = new DateOnly(2026, 10, 1) },
+                    UserId = 1,
+                    UnitPrice = 10,
                     IsPaid = false,
                     IsActive = true
                 },
@@ -202,6 +206,10 @@ public class PresentManagementTests
                 {
                     Id = 5,
                     PresentId = 99,
+                    LotteryId = 1,
+                    Lottery = new Lottery { Time = new DateOnly(2026, 10, 1) },
+                    UserId = 1,
+                    UnitPrice = 10,
                     IsPaid = false,
                     IsActive = true
                 }

@@ -5,6 +5,7 @@ import { presentModel } from '../../../models/present';
 import { CategoryService } from '../../../services/categoryService/category-service';
 import { DonorService } from '../../../services/donorService/donor-service';
 import { PresentService } from '../../../services/presentService/present-service';
+import { HttpService } from '../../../services/httpService/http-service';
 import { PresentManagement } from './present-management';
 
 describe('PresentManagement', () => {
@@ -33,6 +34,7 @@ describe('PresentManagement', () => {
         { provide: PresentService, useValue: presentService },
         { provide: CategoryService, useValue: categoryService },
         { provide: DonorService, useValue: donorService },
+        { provide: HttpService, useValue: { url: 'http://localhost:7142/api/' } },
       ],
     }).compileComponents();
 
@@ -62,8 +64,8 @@ describe('PresentManagement', () => {
     component.openAddForm();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.management-modal form')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog .management-modal form')).toBeTruthy();
   });
 
   it('opens the update form in a modal', () => {
@@ -71,7 +73,33 @@ describe('PresentManagement', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#present-form-title')?.textContent).toContain('Edit present');
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
+  });
+
+  it('increments and decrements quantity and price within their configured bounds', () => {
+    component.openAddForm();
+    fixture.detectChanges();
+
+    const steppers = fixture.nativeElement.querySelectorAll('.number-stepper') as NodeListOf<HTMLElement>;
+    const quantityButtons = steppers[0].querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const priceButtons = steppers[1].querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+
+    expect(quantityButtons[0].disabled).toBeTrue();
+    quantityButtons[1].click();
+    priceButtons[0].click();
+    fixture.detectChanges();
+    expect(component.formValue.quantity).toBe(2);
+    expect(component.formValue.price).toBe(9);
+
+    component.formValue.quantity = component.maximumPresentValue;
+    component.formValue.price = 0;
+    fixture.detectChanges();
+    expect(quantityButtons[1].disabled).toBeTrue();
+    expect(priceButtons[0].disabled).toBeTrue();
+    component.adjustPresentNumber('quantity', 1);
+    component.adjustPresentNumber('price', -1);
+    expect(component.formValue.quantity).toBe(component.maximumPresentValue);
+    expect(component.formValue.price).toBe(0);
   });
 
   it('shows update and delete actions for every present', () => {
@@ -104,7 +132,7 @@ describe('PresentManagement', () => {
     expect(fixture.nativeElement.querySelectorAll('.management-card').length).toBe(2);
   });
 
-  it('saves a present and refreshes the server-backed list', () => {
+  it('updates a present and refreshes the server-backed list', () => {
     const input = {
       name: 'Gift Basket',
       description: 'A basket',
@@ -115,11 +143,12 @@ describe('PresentManagement', () => {
       price: 10,
     };
     component.formValue = input;
-    presentService.addPresent.and.returnValue(of({ success: true, message: null, data: null }));
+    component.editingPresentId = 1;
+    presentService.updatePresent.and.returnValue(of({ success: true, message: null, data: null }));
 
     component.savePresent({ invalid: false });
 
-    expect(presentService.addPresent).toHaveBeenCalledWith(input);
+    expect(presentService.updatePresent).toHaveBeenCalledWith(1, input);
     expect(presentService.getAllPresents).toHaveBeenCalledTimes(2);
   });
 
@@ -168,7 +197,8 @@ describe('PresentManagement', () => {
 
     component.requestDelete(1);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alertdialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="alertdialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#delete-present-title')?.textContent).toContain('Delete present');
     component.deletePresent(1);
     expect(presentService.deletePresent).toHaveBeenCalledWith(1);
   });

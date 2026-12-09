@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { PrimeUiModule } from '../../prime-ui.module';
 import {
   AbstractControl,
   FormControl,
@@ -16,7 +16,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { LocalizedCurrencyPipe } from '../../i18n/localized-currency.pipe';
 import { environment } from '../../../environments/environment';
-import { hasApiResponseMessage } from '../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorCode } from '../../models/api-message';
 
 interface CheckoutGroup {
   presentId: number;
@@ -28,7 +28,7 @@ interface CheckoutGroup {
 
 @Component({
   selector: 'app-payment',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PrimeUiModule],
   templateUrl: './payment.html',
   styleUrl: './payment.scss',
 })
@@ -69,15 +69,14 @@ export class Payment implements OnInit {
   }
 
   get amountDue(): number {
-    return this.cards.reduce((total, card) => total + (card.present?.price ?? 0), 0);
+    return this.cards.reduce((total, card) => total + card.unitPrice, 0);
   }
 
   get canPay(): boolean {
     return this.cards.length > 0 &&
       this.cards.every((card) =>
-        card.present !== undefined &&
-        Number.isSafeInteger(card.present.price) &&
-        card.present.price >= 0
+        Number.isSafeInteger(card.unitPrice) &&
+        card.unitPrice >= 0
       ) &&
       Number.isSafeInteger(this.amountDue);
   }
@@ -86,7 +85,7 @@ export class Payment implements OnInit {
     const groups = new Map<number, CheckoutGroup>();
 
     for (const card of this.cards) {
-      const price = card.present?.price;
+      const price = card.unitPrice;
       const validPrice = typeof price === 'number' && Number.isSafeInteger(price) && price >= 0;
       const group = groups.get(card.presentId);
 
@@ -148,9 +147,11 @@ export class Payment implements OnInit {
         this.cards = (result.data ?? []).filter((card) => !card.isPaid);
       },
       error: (error: unknown) => {
-        this.errorMessage = error instanceof HttpErrorResponse && error.status === 400
-          ? 'payment.validationFailed'
-          : 'payment.failed';
+        this.errorMessage = readHttpErrorCode(error) === 'LOTTERY_CLOSED_FOR_CARD'
+          ? 'payment.lotteryClosed'
+          : error instanceof HttpErrorResponse && error.status === 400
+            ? 'payment.validationFailed'
+            : 'payment.failed';
       }
     });
   }

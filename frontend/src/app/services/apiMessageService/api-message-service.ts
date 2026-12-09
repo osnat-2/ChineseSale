@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { concatMap, Subject } from 'rxjs';
+import { MessageService } from 'primeng/api';
 import { LanguageService } from '../../i18n/language.service';
 
 interface QueuedApiMessage {
@@ -10,35 +9,10 @@ interface QueuedApiMessage {
 
 @Injectable({ providedIn: 'root' })
 export class ApiMessageService {
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly toastMessages = inject(MessageService);
   private readonly language = inject(LanguageService);
-  private readonly messages = new Subject<QueuedApiMessage>();
-
-  constructor() {
-    this.messages.pipe(
-      concatMap(({ message, success }) => {
-        const status = this.language.instant(success ? 'messages.success' : 'messages.error');
-        const announcedMessage = `${status}: ${message}`;
-        const ref = this.snackBar.open(
-          announcedMessage,
-          this.language.instant('messages.dismiss'),
-          {
-            duration: 5000,
-            horizontalPosition: 'center',
-            verticalPosition: 'bottom',
-            direction: this.language.direction(),
-            panelClass: [
-              'api-message-snackbar',
-              success ? 'api-message-success' : 'api-message-error',
-            ],
-            announcementMessage: announcedMessage,
-            politeness: success ? 'polite' : 'assertive',
-          }
-        );
-        return ref.afterDismissed();
-      })
-    ).subscribe();
-  }
+  private readonly queue: QueuedApiMessage[] = [];
+  private showingMessage = false;
 
   show(message: string, success: boolean): void {
     const normalizedMessage = message.trim();
@@ -46,6 +20,36 @@ export class ApiMessageService {
       return;
     }
 
-    this.messages.next({ message: normalizedMessage, success });
+    this.queue.push({ message: normalizedMessage, success });
+    this.showNext();
+  }
+
+  onToastClose(): void {
+    if (!this.showingMessage) {
+      return;
+    }
+
+    this.showingMessage = false;
+    this.showNext();
+  }
+
+  private showNext(): void {
+    if (this.showingMessage) {
+      return;
+    }
+
+    const next = this.queue.shift();
+    if (!next) {
+      return;
+    }
+
+    this.showingMessage = true;
+    this.toastMessages.add({
+      severity: next.success ? 'success' : 'error',
+      summary: this.language.instant(next.success ? 'messages.success' : 'messages.error'),
+      detail: next.message,
+      life: 5000,
+      closable: true,
+    });
   }
 }

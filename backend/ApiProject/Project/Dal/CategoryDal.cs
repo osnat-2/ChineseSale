@@ -567,7 +567,7 @@ namespace Project.Dal
         //    try
         //    {
         //        // Prevent purchase if a winner has already been drawn for this present
-        //        var raffleExists = await dbContext.Winner.AnyAsync(w => w.PresentId == card.PresentId);
+        //        var raffleExists = await dbContext.Winner.AnyAsync(w => w.LotteryPresent.PresentId == card.PresentId);
         //        if (raffleExists)
         //        {
         //            return new Result<Card>

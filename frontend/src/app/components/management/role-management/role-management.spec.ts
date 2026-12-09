@@ -61,7 +61,7 @@ describe('RoleManagement', () => {
     component.openAddForm();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
   });
 
   it('opens the update form for custom roles in a modal', () => {
@@ -71,7 +71,35 @@ describe('RoleManagement', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#role-form-title')?.textContent).toContain('Edit role');
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
+  });
+
+  it('closes the role form through the shared dialog', () => {
+    component.openAddForm();
+    fixture.detectChanges();
+    const closeButton = fixture.nativeElement.querySelector(
+      'app-management-dialog .management-modal-close'
+    ) as HTMLButtonElement;
+
+    closeButton.click();
+    fixture.detectChanges();
+
+    expect(component.formOpen).toBeFalse();
+  });
+
+  it('does not dismiss the role form while saving', () => {
+    component.openAddForm();
+    component.saving = true;
+    fixture.detectChanges();
+    const closeButton = fixture.nativeElement.querySelector(
+      'app-management-dialog .management-modal-close'
+    ) as HTMLButtonElement;
+
+    expect(closeButton.disabled).toBeTrue();
+    closeButton.click();
+    fixture.detectChanges();
+
+    expect(component.formOpen).toBeTrue();
   });
 
   it('does not expose edit or delete controls for built-in roles', () => {
@@ -84,8 +112,25 @@ describe('RoleManagement', () => {
     component.requestDelete(component.roles[0].id);
     component.deleteRole(component.roles[0].id);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="alertdialog"]')).toBeNull();
     expect(roleService.deleteRole).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmation in the shared dialog before deleting a custom role', () => {
+    const role = makeRole(9, 'Auditor');
+    component.roles = [role];
+    roleService.deleteRole.and.returnValue(of({ success: true, message: null, data: null }));
+
+    component.deleteRole(role.id);
+    expect(roleService.deleteRole).not.toHaveBeenCalled();
+
+    component.requestDelete(role.id);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="alertdialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#delete-role-title')?.textContent).toContain('Delete role');
+
+    component.deleteRole(role.id);
+    expect(roleService.deleteRole).toHaveBeenCalledWith(role.id);
   });
 
   it('creates custom roles and refreshes authoritative role data', () => {

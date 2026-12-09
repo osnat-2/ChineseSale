@@ -7,6 +7,26 @@ import { Observable } from 'rxjs';
 import { HttpService } from '../httpService/http-service';
 import { environment } from '../../../environments/environment';
 
+export interface AdminCard {
+  id: number;
+  buyerId: number;
+  buyerName: string;
+  presentId: number;
+  presentName: string;
+  lotteryId: number;
+  year: number;
+  unitPrice: number;
+  isPaid: boolean;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminCardCreateRequest {
+  userId: number;
+  presentId: number;
+  quantity: number;
+}
+
 export interface DevelopmentPaymentRequest {
   amount: number;
   cardholderName: string;
@@ -23,11 +43,10 @@ export class CardService {
   http : HttpService = inject(HttpService);
   url: string = this.http.url + 'card';
 
-  addCard(card: cardDtoModel): Observable<string> {
-    return this.http.httpClient.post(
+  addCard(card: cardDtoModel): Observable<Result<cardModel>> {
+    return this.http.httpClient.post<Result<cardModel>>(
       this.url,
       { presentId: card.presentId, quantity: card.quantity ?? 1 },
-      { responseType: 'text' }
     );
   }
 
@@ -48,5 +67,21 @@ export class CardService {
       `${this.url}/development-payment`,
       request
     );
+  }
+
+  getAllCardsForAdmin(): Observable<Result<AdminCard>> {
+    return this.http.httpClient.get<Result<AdminCard>>(`${this.url}/all`);
+  }
+
+  addCardsForAdmin(request: AdminCardCreateRequest): Observable<Result<AdminCard>> {
+    return this.http.httpClient.post<Result<AdminCard>>(`${this.url}/admin`, request);
+  }
+
+  updateCardPaymentForAdmin(id: number, isPaid: boolean): Observable<Result<AdminCard>> {
+    return this.http.httpClient.put<Result<AdminCard>>(`${this.url}/admin/${id}`, { isPaid });
+  }
+
+  deleteCardForAdmin(id: number): Observable<Result<AdminCard>> {
+    return this.http.httpClient.delete<Result<AdminCard>>(`${this.url}/admin/${id}`);
   }
 }

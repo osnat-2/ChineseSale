@@ -1,78 +1,118 @@
-import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { presentModel } from '../../../models/present';
 import { Result } from '../../../models/result';
-import { lotteryModel } from '../../../models/lottery';
-import { winnerModel } from '../../../models/winner';
+import { LotteryDrawResultModel, lotteryModel, OpenLotteryModel } from '../../../models/lottery';
+import { winnerResultModel } from '../../../models/winner';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { LotteryService } from '../../../services/lotteryService/lottery-service';
 import { PresentService } from '../../../services/presentService/present-service';
 import { readHttpErrorMessage } from '../../../models/api-message';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { WinnerService } from '../../../services/winnerService/winner-service';
+import { ManagementDialogComponent } from '../management-dialog/management-dialog';
+import { PrimeUiModule } from '../../../prime-ui.module';
+import { SelectModule } from 'primeng/select';
+import { TagModule } from 'primeng/tag';
+import { Search } from '../../search/search';
 
 @Component({
   selector: 'app-winner-management',
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, CdkTrapFocus],
+  imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search],
   templateUrl: './winner-management.html',
   styleUrl: './winner-management.scss',
 })
 export class WinnerManagement implements OnInit {
   presents: presentModel[] = [];
   lotteries: lotteryModel[] = [];
+  openLottery: OpenLotteryModel | null = null;
   selectedLotteryId: number | null = null;
   winnerSearchTerm = '';
   lotteryDate = '';
   editingLotteryId: number | null = null;
-  latestWinners: winnerModel[] = [];
+  latestWinners: winnerResultModel[] = [];
+  private winnerResults: winnerResultModel[] = [];
   loading = false;
+  openLotteryLoading = true;
+  openLotteryError = '';
   saving = false;
   processing = false;
   lotteryFormOpen = false;
   processConfirmationOpen = false;
   loadError = '';
+  winnerResultsError = '';
   actionError = '';
   successMessage = '';
 
   constructor(
     private readonly presentService: PresentService,
-    private readonly lotteryService: LotteryService
+    private readonly lotteryService: LotteryService,
+    private readonly winnerService: WinnerService
   ) {}
 
   ngOnInit(): void {
     this.loadPresents();
     this.loadLotteries();
+    this.loadWinnerResults();
+    this.loadOpenLottery();
   }
 
   selectedLottery(): lotteryModel | undefined {
     return this.lotteries.find((lottery) => lottery.id === this.selectedLotteryId);
   }
 
-  get filteredWinners(): winnerModel[] {
+  get canCreateLottery(): boolean {
+    return !this.openLotteryLoading && !this.openLotteryError && this.openLottery?.isOpen !== true;
+  }
+
+  get isSelectedOpenLottery(): boolean {
+    return this.openLottery?.isOpen === true &&
+      this.selectedLotteryId === this.openLottery.lotteryId;
+  }
+
+  get filteredWinners(): winnerResultModel[] {
     const query = this.winnerSearchTerm.trim().toLocaleLowerCase();
     return query
       ? this.latestWinners.filter((winner) =>
         [
-          winner.presentId.toString(),
-          winner.cardId.toString(),
-          winner.lotteryId.toString(),
-          this.presentFor(winner.presentId)?.name ?? '',
-          this.presentFor(winner.presentId)?.categoryName ?? '',
+          winner.presentName,
+          winner.winnerName,
+          winner.lotteryDate,
+          String(winner.year),
         ].some((value) => value.toLocaleLowerCase().includes(query))
       )
       : this.latestWinners;
-  }
-
-  presentFor(presentId: number): presentModel | undefined {
-    return this.presents.find((present) => present.id === presentId);
   }
 
   clearWinnerSearch(): void {
     this.winnerSearchTerm = '';
   }
 
+  loadOpenLottery(): void {
+    this.openLotteryLoading = true;
+    this.openLotteryError = '';
+    this.lotteryService.getOpenLottery().subscribe({
+      next: (status) => {
+        this.openLottery = status;
+        if (status.isOpen && status.lotteryId !== null) {
+          this.selectedLotteryId = status.lotteryId;
+          this.lotteryDate = this.selectedLottery()?.time ?? this.lotteryDate;
+          this.applyWinnerResults();
+        }
+        this.openLotteryLoading = false;
+      },
+      error: (error: unknown) => {
+        this.openLottery = null;
+        this.openLotteryError = readHttpErrorMessage(error) ?? 'lottery.openStatusFailed';
+        this.openLotteryLoading = false;
+      },
+    });
+  }
+
   openAddLottery(): void {
+    if (!this.canCreateLottery || this.saving || this.processing) {
+      return;
+    }
     this.editingLotteryId = null;
     this.lotteryDate = new Date().toISOString().slice(0, 10);
     this.actionError = '';
@@ -81,7 +121,7 @@ export class WinnerManagement implements OnInit {
 
   openEditLottery(): void {
     const lottery = this.selectedLottery();
-    if (!lottery || lottery.isMadeOut || this.saving || this.processing) {
+    if (!lottery || !this.isSelectedOpenLottery || this.saving || this.processing) {
       return;
     }
     this.editingLotteryId = lottery.id;
@@ -132,10 +172,12 @@ export class WinnerManagement implements OnInit {
         this.successMessage = editingId === null ? 'lottery.addSuccess' : 'lottery.updateSuccess';
         this.saving = false;
         this.loadLotteries(savedLottery.id);
+        this.loadOpenLottery();
       },
       error: (error: unknown) => {
         this.actionError = readHttpErrorMessage(error) ?? 'lottery.saveFailed';
         this.saving = false;
+        this.loadOpenLottery();
       },
     });
   }
@@ -143,14 +185,13 @@ export class WinnerManagement implements OnInit {
   selectLottery(): void {
     const lottery = this.selectedLottery();
     this.lotteryDate = lottery?.time ?? '';
-    this.latestWinners = [];
     this.actionError = '';
     this.successMessage = '';
+    this.applyWinnerResults();
   }
 
   openProcessConfirmation(): void {
-    const lottery = this.selectedLottery();
-    if (!lottery || lottery.isMadeOut || this.processing || this.presents.length === 0) {
+    if (!this.isSelectedOpenLottery || this.processing) {
       return;
     }
     this.actionError = '';
@@ -164,38 +205,34 @@ export class WinnerManagement implements OnInit {
   }
 
   processLottery(): void {
-    const lottery = this.selectedLottery();
-    if (!lottery || lottery.isMadeOut || this.processing) {
+    if (!this.isSelectedOpenLottery || this.processing) {
       return;
     }
 
     this.processing = true;
     this.actionError = '';
     this.successMessage = '';
-    this.lotteryService.processLottery(lottery.id).subscribe({
-      next: (response: Result<winnerModel>) => {
-        const winners = response.data ?? [];
-        const matchesPresentCounts = this.presents.every((present) =>
-          winners.filter((winner) => winner.presentId === present.id).length >= present.quantity
-        );
-        const matchesAnnualLottery = winners.every((winner) => winner.lotteryId === lottery.id);
-        if (!response.success || !matchesPresentCounts || !matchesAnnualLottery) {
+    const lotteryId = this.openLottery?.lotteryId;
+    this.lotteryService.drawOpenLottery().subscribe({
+      next: (result: LotteryDrawResultModel) => {
+        if (result.lotteryId !== lotteryId) {
           this.actionError = 'lottery.processFailed';
           this.processing = false;
-          this.loadLotteries(lottery.id);
           return;
         }
 
-        this.latestWinners = winners;
         this.successMessage = 'lottery.processSuccess';
         this.processConfirmationOpen = false;
         this.processing = false;
-        this.loadLotteries(lottery.id);
+        this.loadWinnerResults();
+        this.loadLotteries(lotteryId ?? undefined);
+        this.loadOpenLottery();
       },
       error: (error: unknown) => {
         this.actionError = readHttpErrorMessage(error) ?? 'lottery.processFailed';
         this.processing = false;
-        this.loadLotteries(lottery.id);
+        this.loadLotteries(lotteryId ?? undefined);
+        this.loadOpenLottery();
       },
     });
   }
@@ -232,9 +269,13 @@ export class WinnerManagement implements OnInit {
         } else {
           this.lotteries = response.data ?? [];
           const preferredLottery = this.lotteries.find((lottery) => lottery.id === preferredId);
+          const openLottery = this.lotteries.find((lottery) =>
+            lottery.id === this.openLottery?.lotteryId
+          );
           const selectedLottery = this.lotteries.find((lottery) => lottery.id === this.selectedLotteryId);
-          this.selectedLotteryId = (preferredLottery ?? selectedLottery ?? this.lotteries[0])?.id ?? null;
+          this.selectedLotteryId = (preferredLottery ?? openLottery ?? selectedLottery ?? this.lotteries[0])?.id ?? null;
           this.lotteryDate = this.selectedLottery()?.time ?? '';
+          this.applyWinnerResults();
         }
         this.loading = false;
       },
@@ -245,5 +286,33 @@ export class WinnerManagement implements OnInit {
         this.loading = false;
       },
     });
+  }
+
+  private loadWinnerResults(): void {
+    this.winnerResultsError = '';
+    this.winnerService.getResults().subscribe({
+      next: (response) => {
+        if (!response.success) {
+          this.winnerResultsError = 'winners.loadFailed';
+          this.winnerResults = [];
+          this.latestWinners = [];
+        } else {
+          this.winnerResults = response.data ?? [];
+          this.applyWinnerResults();
+        }
+      },
+      error: (error: unknown) => {
+        this.winnerResultsError = readHttpErrorMessage(error) ?? 'winners.loadFailed';
+        this.winnerResults = [];
+        this.latestWinners = [];
+      },
+    });
+  }
+
+  private applyWinnerResults(): void {
+    const selectedLottery = this.selectedLottery();
+    this.latestWinners = selectedLottery
+      ? this.winnerResults.filter((winner) => winner.lotteryId === selectedLottery.id)
+      : [];
   }
 }

@@ -1,10 +1,13 @@
-import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { managedUserModel } from '../../../models/managed-user';
 import { roleModel } from '../../../models/role';
 import { RoleService } from '../../../services/roleService/role-service';
+import { PrimeUiModule } from '../../../prime-ui.module';
+import { CheckboxModule } from 'primeng/checkbox';
+import { SelectModule } from 'primeng/select';
+import { TagModule } from 'primeng/tag';
 import {
   ManagedUserCreate,
   ManagedUserUpdate,
@@ -12,7 +15,9 @@ import {
 } from '../../../services/userManagementService/user-management-service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { hasApiResponseMessage } from '../../../models/api-message';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { ManagementDialogComponent } from '../management-dialog/management-dialog';
+import { Search } from '../../search/search';
+import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../../validation/validators';
 
 interface ManagedUserForm extends Omit<ManagedUserCreate, 'roleId'> {
   roleId: number | null;
@@ -21,11 +26,16 @@ interface ManagedUserForm extends Omit<ManagedUserCreate, 'roleId'> {
 
 @Component({
   selector: 'app-user-management',
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, CdkTrapFocus],
+  imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, SelectModule, TagModule, Search],
   templateUrl: './user-management.html',
   styleUrl: './user-management.scss',
 })
 export class UserManagement implements OnInit {
+  readonly passwordMinLength = PASSWORD_MIN_LENGTH;
+  readonly phoneMinLength = PHONE_MIN_LENGTH;
+  readonly phoneMaxLength = PHONE_MAX_LENGTH;
+  readonly phonePattern = PHONE_PATTERN;
+
   users: managedUserModel[] = [];
   roles: roleModel[] = [];
   searchTerm = '';
@@ -38,6 +48,17 @@ export class UserManagement implements OnInit {
   actionError = '';
   actionSuccess = '';
   formValue = this.emptyForm();
+  private roleOptionsSource: roleModel[] | null = null;
+  private roleOptionsValue: Array<roleModel & { disabled: boolean }> = [];
+
+  get roleOptions() {
+    if (this.roleOptionsSource !== this.roles) {
+      this.roleOptionsSource = this.roles;
+      this.roleOptionsValue = this.roles.map((role) => ({ ...role, disabled: !role.isActive }));
+    }
+
+    return this.roleOptionsValue;
+  }
 
   constructor(
     private readonly userService: UserManagementService,

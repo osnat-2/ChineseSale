@@ -18,6 +18,10 @@ public sealed class ManagedUserUpdateDto
     [StringLength(100)]
     public string Email { get; set; } = string.Empty;
 
+    [StringLength(PasswordRules.MaxLength, MinimumLength = PasswordRules.MinLength)]
+    [RegularExpression(@"(?s).*\S.*")]
+    public string? Password { get; set; }
+
     [Range(1, int.MaxValue)]
     public int RoleId { get; set; }
 
