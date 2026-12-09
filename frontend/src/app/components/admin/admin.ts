@@ -11,7 +11,6 @@ import { RouterLink } from '@angular/router';
 export class Admin {
   readonly sections = [
     { title: 'admin.presentTitle', path: '/admin/presents', description: 'admin.presentDescription' },
-    // { title: 'admin.donorTitle', path: '/admin/donors', description: 'admin.donorDescription' },
     { title: 'admin.categoryTitle', path: '/admin/categories', description: 'admin.categoryDescription' },
     { title: 'admin.roleTitle', path: '/admin/roles', description: 'admin.roleDescription' },
     { title: 'admin.userTitle', path: '/admin/users', description: 'admin.userDescription' },

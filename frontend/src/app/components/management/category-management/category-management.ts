@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { categoryModel } from '../../../models/category';
 import { CategoryService } from '../../../services/categoryService/category-service';
@@ -30,7 +30,7 @@ export class CategoryManagement implements OnInit {
   actionSuccess = '';
   formValue = { name: '', isActive: true };
 
-  constructor(private readonly categoryService: CategoryService) {}
+  private readonly categoryService = inject(CategoryService);
 
   get filteredCategories(): categoryModel[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();

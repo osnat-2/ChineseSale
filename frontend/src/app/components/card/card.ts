@@ -13,7 +13,6 @@ interface CardGroup {
   cards: cardModel[];
 }
 
-// Gift Purchase Component - Display gifts for selection and purchase
 @Component({
   selector: 'app-card',
   imports: [RouterLink, TranslatePipe, PrimeUiModule],

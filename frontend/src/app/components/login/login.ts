@@ -1,9 +1,8 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UserService } from '../../services/userService/user-service';
-import { HttpService } from '../../services/httpService/http-service';
 import { AuthService } from '../../services/authService/auth-service';
 import { PrimeUiModule } from '../../prime-ui.module';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,7 +14,6 @@ import { HttpErrorResponse } from '@angular/common/http';
   styleUrl: './login.scss',
 })
 export class Login {
-  httpService: HttpService = inject(HttpService);
   userService: UserService = inject(UserService);
   router: Router = inject(Router);
   route: ActivatedRoute = inject(ActivatedRoute);
@@ -43,8 +41,6 @@ export class Login {
   }
 
   login(): void {
-    console.log("Login function");
-
     if (this.loginForm.invalid) {
       this.errorMessage = 'auth.invalidForm';
       return;

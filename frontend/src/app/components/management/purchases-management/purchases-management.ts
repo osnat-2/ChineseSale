@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -52,6 +52,11 @@ interface PurchaseForm {
   styleUrl: './purchases-management.scss',
 })
 export class PurchasesManagement implements OnInit {
+  private readonly cardService = inject(CardService);
+  private readonly userService = inject(UserManagementService);
+  private readonly presentService = inject(PresentService);
+  private readonly lotteryService = inject(LotteryService);
+
   cards: AdminCard[] = [];
   users: managedUserModel[] = [];
   presents: presentModel[] = [];
@@ -70,13 +75,6 @@ export class PurchasesManagement implements OnInit {
   openLotteryLoading = true;
   openLotteryError = false;
   formValue: PurchaseForm = this.emptyForm();
-
-  constructor(
-    private readonly cardService: CardService,
-    private readonly userService: UserManagementService,
-    private readonly presentService: PresentService,
-    private readonly lotteryService: LotteryService
-  ) {}
 
   get filteredCards(): AdminCard[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();

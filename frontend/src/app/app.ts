@@ -13,8 +13,4 @@ import { ApiMessageService } from './services/apiMessageService/api-message-serv
 export class App {
   readonly apiMessages = inject(ApiMessageService);
   readonly currentYear = new Date().getFullYear();
-
-  ngOnInit(): void {
-    // clearToken();
-  }
 }

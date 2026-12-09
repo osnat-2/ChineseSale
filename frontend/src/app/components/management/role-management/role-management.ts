@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { roleModel } from '../../../models/role';
@@ -18,6 +18,8 @@ import { Search } from '../../search/search';
   styleUrl: './role-management.scss',
 })
 export class RoleManagement {
+  private readonly roleService = inject(RoleService);
+
   roles: roleModel[] = [];
   searchTerm = '';
   loading = false;
@@ -29,8 +31,6 @@ export class RoleManagement {
   actionError = '';
   actionSuccess = '';
   formValue: RoleInput = this.emptyForm();
-
-  constructor(private readonly roleService: RoleService) {}
 
   get filteredRoles(): roleModel[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();

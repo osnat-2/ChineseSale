@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { managedUserModel } from '../../../models/managed-user';
@@ -31,6 +31,9 @@ interface ManagedUserForm extends Omit<ManagedUserCreate, 'roleId'> {
   styleUrl: './user-management.scss',
 })
 export class UserManagement implements OnInit {
+  private readonly userService = inject(UserManagementService);
+  private readonly roleService = inject(RoleService);
+
   readonly passwordMinLength = PASSWORD_MIN_LENGTH;
   readonly phoneMinLength = PHONE_MIN_LENGTH;
   readonly phoneMaxLength = PHONE_MAX_LENGTH;
@@ -59,11 +62,6 @@ export class UserManagement implements OnInit {
 
     return this.roleOptionsValue;
   }
-
-  constructor(
-    private readonly userService: UserManagementService,
-    private readonly roleService: RoleService
-  ) {}
 
   get filteredUsers(): managedUserModel[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();

@@ -38,6 +38,7 @@ export class DonorManagement implements OnInit {
   readonly phonePattern = PHONE_PATTERN;
 
   private readonly presentService = inject(PresentService);
+  private readonly donorService = inject(DonorService);
   readonly presents = signal<presentModel[]>([]);
   readonly presentsByDonor = computed(() => {
     const grouped = new Map<number, presentModel[]>();
@@ -61,8 +62,6 @@ export class DonorManagement implements OnInit {
   actionError = '';
   actionSuccess = '';
   formValue: CreateDonorRequest = this.emptyForm();
-
-  constructor(private readonly donorService: DonorService) {}
 
   get filteredDonors(): donorModel[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();

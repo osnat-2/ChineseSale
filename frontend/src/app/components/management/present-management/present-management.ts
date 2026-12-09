@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { categoryModel } from '../../../models/category';
@@ -29,6 +29,10 @@ interface PresentFormValue extends Omit<PresentInput, 'donorId' | 'categoryId'> 
   styleUrl: './present-management.scss',
 })
 export class PresentManagement implements OnInit, OnDestroy {
+  private readonly presentService = inject(PresentService);
+  private readonly categoryService = inject(CategoryService);
+  private readonly donorService = inject(DonorService);
+
   presents: presentModel[] = [];
   donors: donorModel[] = [];
   categories: categoryModel[] = [];
@@ -79,12 +83,6 @@ export class PresentManagement implements OnInit, OnDestroy {
 
     return this.categoryOptionsValue;
   }
-
-  constructor(
-    private readonly presentService: PresentService,
-    private readonly categoryService: CategoryService,
-    private readonly donorService: DonorService
-  ) {}
 
   get imageIsRequired(): boolean {
     return this.editingPresentId === null || !this.isLocalImageUrl(this.formValue.imageUrl);
