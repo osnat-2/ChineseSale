@@ -1,7 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Project.Bll;
-using Project.Bll.Interfaces;
 using Project.Dal;
 using Project.Dto;
 using Project.Json;
@@ -30,347 +31,313 @@ public class LotteryServiceTests
     }
 
     [Fact]
-    public async Task DrawWinnerForPresentAsync_WhenPresentHasNoPaidCards_ReturnsFriendlyValidationError()
+    public async Task DrawOpenLotteryAsync_CreatesSnapshotAndRetryDoesNotDuplicate()
+    {
+        await using var context = CreateContext();
+        var (buyer, present, lottery) = await SeedDrawAsync(context, winnersCount: 2);
+        context.Card.AddRange(
+            CreateCard(10, buyer, present, lottery),
+            CreateCard(11, buyer, present, lottery),
+            CreateCard(12, buyer, present, lottery));
+        await context.SaveChangesAsync();
+
+        var result = await CreateWinnerService(context).DrawOpenLotteryAsync();
+
+        Assert.True(result.Success);
+        var draw = Assert.Single(result.Data!);
+        var snapshot = Assert.Single(await context.LotteryPresent.ToListAsync());
+        var winners = await context.Winner.ToListAsync();
+        Assert.Equal(2, winners.Count);
+        Assert.All(winners, winner =>
+        {
+            Assert.Equal(snapshot.Id, winner.LotteryPresentId);
+            var winnerSnapshot = context.LotteryPresent.Single(item => item.Id == winner.LotteryPresentId);
+            var winningCard = context.Card.Single(card => card.Id == winner.CardId);
+            Assert.Equal(winnerSnapshot.LotteryId, winningCard.LotteryId);
+            Assert.Equal(winnerSnapshot.PresentId, winningCard.PresentId);
+        });
+        Assert.Equal(present.Name, snapshot.PresentName);
+        Assert.Equal(present.Description, snapshot.Description);
+        Assert.Equal(present.ImageUrl, snapshot.ImageUrl);
+        Assert.Equal(present.Price, snapshot.Price);
+        Assert.Equal(present.Quantity, snapshot.WinnersCount);
+        Assert.Equal(3, snapshot.TicketsSold);
+        Assert.Equal(2, snapshot.WinnersDrawn);
+        Assert.Equal(lottery.Time.Year, draw.Year);
+        Assert.Equal(2, Assert.Single(draw.Presents).WinnersDrawn);
+
+        var retry = await CreateWinnerService(context).DrawOpenLotteryAsync();
+
+        Assert.False(retry.Success);
+        Assert.Equal("LOTTERY_NOT_OPEN", retry.ErrorCode);
+        Assert.Single(await context.LotteryPresent.ToListAsync());
+        Assert.Equal(2, await context.Winner.CountAsync());
+    }
+
+    [Fact]
+    public async Task GetResultsAsync_UsesFrozenSnapshotAfterPresentChanges()
+    {
+        await using var context = CreateContext();
+        var (buyer, present, lottery) = await SeedDrawAsync(context, winnersCount: 1);
+        context.Card.Add(CreateCard(20, buyer, present, lottery));
+        await context.SaveChangesAsync();
+
+        var draw = await CreateWinnerService(context).DrawOpenLotteryAsync();
+        Assert.True(draw.Success);
+
+        present.Name = "Edited present";
+        present.ImageUrl = "edited-image.jpg";
+        present.Price = 999;
+        present.IsActive = false;
+        await context.SaveChangesAsync();
+
+        var result = await CreateWinnerService(context).GetResultsAsync();
+
+        Assert.True(result.Success);
+        var winnerResult = Assert.Single(result.Data!);
+        var snapshot = await context.LotteryPresent.SingleAsync();
+        Assert.Equal(snapshot.Id, winnerResult.LotteryPresentId);
+        Assert.Equal("Present 1", winnerResult.PresentName);
+        Assert.Equal("original-image.jpg", winnerResult.ImageUrl);
+        Assert.Equal(buyer.Name, winnerResult.WinnerName);
+        Assert.Equal(lottery.Id, winnerResult.LotteryId);
+        Assert.Equal(lottery.Time.Year, winnerResult.Year);
+        Assert.Equal(lottery.Time, winnerResult.LotteryDate);
+        Assert.Equal(10, (await context.LotteryPresent.SingleAsync()).Price);
+    }
+
+    [Fact]
+    public async Task DrawOpenLotteryAsync_ExcludesCardsAssignedToAnotherLottery()
+    {
+        await using var context = CreateContext();
+        var (buyer, present, openLottery) = await SeedDrawAsync(context, winnersCount: 2);
+        var otherLottery = CreateLottery(openLottery.Time.Year + 1, LotteryStatus.Closed);
+        context.Lottery.Add(otherLottery);
+        await context.SaveChangesAsync();
+        context.Card.AddRange(
+            CreateCard(30, buyer, present, openLottery),
+            CreateCard(31, buyer, present, otherLottery));
+        await context.SaveChangesAsync();
+
+        var result = await CreateWinnerService(context).DrawOpenLotteryAsync();
+
+        Assert.True(result.Success);
+        var winner = await context.Winner
+            .Include(item => item.LotteryPresent)
+            .Include(item => item.Card)
+            .SingleAsync();
+        Assert.Equal(30, winner.Card.Id);
+        Assert.Equal(openLottery.Id, winner.LotteryPresent.LotteryId);
+    }
+
+    [Fact]
+    public async Task DrawOpenLotteryAsync_WithNoOpenLotteryReturnsErrorWithoutCreatingAnything()
+    {
+        await using var context = CreateContext();
+        await context.Lottery.AddAsync(CreateLottery(DateTime.UtcNow.Year, LotteryStatus.Closed));
+        await context.SaveChangesAsync();
+
+        var result = await CreateWinnerService(context).DrawOpenLotteryAsync();
+
+        Assert.False(result.Success);
+        Assert.Equal("LOTTERY_NOT_OPEN", result.ErrorCode);
+        Assert.Empty(await context.LotteryPresent.ToListAsync());
+        Assert.Empty(await context.Winner.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DrawOpenLotteryAsync_RollsBackClosedStatusAndEarlierSnapshotsWhenLaterPresentFails()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDBContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var context = new AppDBContext(options);
+        await context.Database.EnsureCreatedAsync();
+        var (buyer, firstPresent, lottery) = await SeedDrawAsync(context, winnersCount: 1);
+        var invalidPresent = new Present
+        {
+            Id = 2,
+            Name = "Invalid category",
+            Description = "This present will fail snapshot creation.",
+            DonorId = buyer.Id,
+            CategoryId = 999,
+            ImageUrl = "invalid.jpg",
+            Quantity = 1,
+            Price = 20,
+            IsActive = true,
+            IsDeleted = false,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = buyer.Id
+        };
+        context.Present.Add(invalidPresent);
+        context.Card.Add(CreateCard(40, buyer, firstPresent, lottery));
+        await context.SaveChangesAsync();
+
+        var result = await CreateWinnerService(context).DrawOpenLotteryAsync();
+        context.ChangeTracker.Clear();
+
+        Assert.False(result.Success);
+        Assert.Equal("DRAW_FAILED", result.ErrorCode);
+        Assert.Equal(LotteryStatus.Open, (await context.Lottery.SingleAsync()).Status);
+        Assert.Empty(await context.LotteryPresent.ToListAsync());
+        Assert.Empty(await context.Winner.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddLotteryAsync_RejectsSecondOpenLotteryAndPreservesOnePerYear()
+    {
+        await using var context = CreateContext();
+        var dal = new LotteryDal(context, new LoggerFactory().CreateLogger<LotteryDal>());
+
+        var first = await dal.AddLotteryAsync(CreateLottery(DateTime.UtcNow.Year, LotteryStatus.Open));
+        var secondWhileOpen = await dal.AddLotteryAsync(CreateLottery(DateTime.UtcNow.Year + 1, LotteryStatus.Open));
+
+        Assert.True(first.Success);
+        Assert.False(secondWhileOpen.Success);
+        Assert.Contains("another lottery is already open", secondWhileOpen.Message, StringComparison.OrdinalIgnoreCase);
+
+        var existingLottery = await context.Lottery.SingleAsync();
+        existingLottery.Status = LotteryStatus.Closed;
+        existingLottery.IsMadeOut = true;
+        await context.SaveChangesAsync();
+
+        var sameYear = await dal.AddLotteryAsync(CreateLottery(existingLottery.Time.Year, LotteryStatus.Open));
+        var nextYear = await dal.AddLotteryAsync(CreateLottery(existingLottery.Time.Year + 1, LotteryStatus.Open));
+
+        Assert.False(sameYear.Success);
+        Assert.True(nextYear.Success);
+    }
+
+    [Fact]
+    public async Task GetOpenLotteryAsync_UsesActiveDeletedAndMadeOutFlagsAsTheOpenDefinition()
+    {
+        await using var context = CreateContext();
+        var openByBusinessRule = CreateLottery(DateTime.UtcNow.Year, LotteryStatus.Closed);
+        openByBusinessRule.IsMadeOut = false;
+        var alreadyDrawn = CreateLottery(DateTime.UtcNow.Year + 1, LotteryStatus.Open);
+        alreadyDrawn.IsMadeOut = true;
+        context.Lottery.AddRange(openByBusinessRule, alreadyDrawn);
+        await context.SaveChangesAsync();
+
+        var openLottery = await new LotteryDal(
+            context,
+            new LoggerFactory().CreateLogger<LotteryDal>())
+            .GetOpenLotteryAsync();
+
+        Assert.NotNull(openLottery);
+        Assert.Equal(openByBusinessRule.Id, openLottery.Id);
+    }
+
+    private static AppDBContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<AppDBContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
+        return new AppDBContext(options);
+    }
 
-        await using var context = new AppDBContext(options);
-
-        var role = new Role { Id = 1, Name = "User", Description = "Standard user role", IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var donor = new User
+    private static async Task<(User Buyer, Present Present, Lottery Lottery)> SeedDrawAsync(
+        AppDBContext context,
+        int winnersCount)
+    {
+        var role = new Role
         {
             Id = 1,
-            Name = "Donor",
-            Email = "donor@test.com",
-            Phone = "123",
-            Password = "pw",
-            RoleId = 1,
+            Name = "User",
+            Description = "User",
+            IsActive = true,
+            IsDeleted = false,
+            CreatedAt = DateTime.UtcNow
+        };
+        var buyer = new User
+        {
+            Id = 1,
+            Name = "Winner Name",
+            Email = "winner@example.test",
+            Phone = "5551234567",
+            Password = "test",
+            RoleId = role.Id,
             Role = role,
+            IsActive = true,
+            IsDeleted = false,
+            CreatedAt = DateTime.UtcNow
+        };
+        var category = new Category
+        {
+            Id = 1,
+            Name = "Original category",
             IsActive = true,
             IsDeleted = false,
             CreatedAt = DateTime.UtcNow
         };
         var present = new Present
         {
-            Id = 5,
-            Name = "No Winner Prize",
-            Description = "Valid present with no paid cards",
-            DonorId = donor.Id,
-            Donor = donor,
-            CategoryId = 1,
-            ImageUrl = "img",
-            Quantity = 3,
-            Price = 25,
+            Id = 1,
+            Name = "Present 1",
+            Description = "Original description",
+            DonorId = buyer.Id,
+            Donor = buyer,
+            CategoryId = category.Id,
+            ImageUrl = "original-image.jpg",
+            Quantity = winnersCount,
+            Price = 10,
             IsActive = true,
             IsDeleted = false,
             CreatedAt = DateTime.UtcNow,
-            CreatedBy = donor.Id
+            CreatedBy = buyer.Id
         };
-        var lottery = new Lottery
-        {
-            Id = 1,
-            Time = new DateOnly(DateTime.UtcNow.Year, 10, 1),
-            IsMadeOut = false,
-            IsActive = true,
-            IsDeleted = false,
-            CreatedAt = DateTime.UtcNow
-        };
-
+        var lottery = CreateLottery(DateTime.UtcNow.Year, LotteryStatus.Open);
         context.Role.Add(role);
-        context.User.Add(donor);
+        context.User.Add(buyer);
+        context.Category.Add(category);
         context.Present.Add(present);
         context.Lottery.Add(lottery);
         await context.SaveChangesAsync();
-
-        var logger = new LoggerFactory().CreateLogger<WinnerDal>();
-        var winnerDal = new WinnerDal(context, logger);
-        var service = new WinnerService(winnerDal, new FakeEmailService());
-
-        var result = await service.DrawWinnerForPresentAsync(present.Id, lottery.Id);
-
-        Assert.False(result.Success);
-        Assert.Contains("paid cards", result.Message, StringComparison.OrdinalIgnoreCase);
+        return (buyer, present, lottery);
     }
 
-    [Fact]
-    public async Task DrawWinnerForPresentAsync_WhenPaidCardsAreFewerThanWinnerCount_RejectsDraw()
-    {
-        var options = new DbContextOptionsBuilder<AppDBContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-
-        await using var context = new AppDBContext(options);
-        var role = new Role { Id = 1, Name = "User", Description = "Standard user role", IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var donor = new User { Id = 1, Name = "Donor", Email = "donor@test.com", Phone = "123", Password = "pw", RoleId = 1, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var present = new Present { Id = 11, Name = "Multiple Winners", Description = "Gift", DonorId = donor.Id, Donor = donor, CategoryId = 1, ImageUrl = "img", Quantity = 2, Price = 10, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow, CreatedBy = donor.Id };
-        var lottery = new Lottery { Id = 1, Time = new DateOnly(DateTime.UtcNow.Year, 10, 1), IsMadeOut = false, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var paidCard = new Card { Id = 21, PresentId = present.Id, Present = present, IsPaid = true, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow, CreatedBy = donor.Id };
-        context.Role.Add(role);
-        context.User.Add(donor);
-        context.Present.Add(present);
-        context.Lottery.Add(lottery);
-        context.Card.Add(paidCard);
-        await context.SaveChangesAsync();
-
-        var service = new WinnerService(
-            new WinnerDal(context, new LoggerFactory().CreateLogger<WinnerDal>()),
-            new FakeEmailService());
-
-        var result = await service.DrawWinnerForPresentAsync(present.Id, lottery.Id);
-
-        Assert.False(result.Success);
-        Assert.Contains("2 distinct paid cards", result.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(context.Winner);
-        Assert.False(Assert.Single(context.Lottery).IsMadeOut);
-    }
-
-    [Fact]
-    public async Task DrawWinnerForPresentAsync_WhenPaidCardsExist_CreatesWinnerAndMarksLotteryCompleteAtomically()
-    {
-        var options = new DbContextOptionsBuilder<AppDBContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-
-        await using var context = new AppDBContext(options);
-
-        var role = new Role { Id = 1, Name = "User", Description = "Standard user role", IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var donor = new User { Id = 1, Name = "Donor", Email = "donor@test.com", Phone = "123", Password = "pw", RoleId = 1, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var present = new Present { Id = 10, Name = "Gift", Description = "Gift", DonorId = donor.Id, Donor = donor, CategoryId = 1, ImageUrl = "img", Quantity = 2, Price = 10, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow, CreatedBy = donor.Id };
-        var lottery = new Lottery { Id = 1, Time = new DateOnly(DateTime.UtcNow.Year, 10, 1), IsMadeOut = false, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var paidCards = new[]
-        {
-            new Card { Id = 20, PresentId = present.Id, Present = present, IsPaid = true, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow, CreatedBy = donor.Id },
-            new Card { Id = 21, PresentId = present.Id, Present = present, IsPaid = true, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow, CreatedBy = donor.Id },
-            new Card { Id = 22, PresentId = present.Id, Present = present, IsPaid = true, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow, CreatedBy = donor.Id }
-        };
-        context.Role.Add(role);
-        context.User.Add(donor);
-        context.Present.Add(present);
-        context.Lottery.Add(lottery);
-        context.Card.AddRange(paidCards);
-        await context.SaveChangesAsync();
-
-        var winnerDal = new WinnerDal(context, new LoggerFactory().CreateLogger<WinnerDal>());
-        var service = new WinnerService(winnerDal, new FakeEmailService());
-
-        var result = await service.DrawWinnerForPresentAsync(present.Id, lottery.Id);
-
-        Assert.True(result.Success);
-        Assert.NotNull(result.Data);
-        Assert.Equal(present.Quantity, result.Data.Count());
-        Assert.Equal(present.Quantity, context.Winner.Count());
-        Assert.Equal(present.Quantity, result.Data.Select(winner => winner.CardId).Distinct().Count());
-        var completedLottery = Assert.Single(context.Lottery);
-        Assert.True(completedLottery.IsMadeOut);
-        Assert.All(result.Data, winner => Assert.Equal(completedLottery.Id, winner.LotteryId));
-
-        var repeatResult = await service.DrawWinnerForPresentAsync(present.Id, lottery.Id);
-
-        Assert.False(repeatResult.Success);
-        Assert.Contains("already been drawn", repeatResult.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(present.Quantity, context.Winner.Count());
-
-        var nextYearLottery = new Lottery
-        {
-            Time = new DateOnly(lottery.Time.Year + 1, lottery.Time.Month, lottery.Time.Day),
-            IsMadeOut = false,
-            IsActive = true,
-            IsDeleted = false,
-            CreatedAt = DateTime.UtcNow
-        };
-        context.Lottery.Add(nextYearLottery);
-        await context.SaveChangesAsync();
-        var nextYearResult = await service.DrawWinnerForPresentAsync(present.Id, nextYearLottery.Id);
-        Assert.True(nextYearResult.Success);
-        Assert.Equal(2, context.Winner.Count());
-    }
-
-    [Fact]
-    public async Task ProcessLotteryAsync_WhenEveryActivePresentHasEnoughPaidCards_DrawsAllPresentsTogether()
-    {
-        var options = new DbContextOptionsBuilder<AppDBContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new AppDBContext(options);
-        var role = new Role { Id = 1, Name = "User", Description = "User", IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var donor = new User { Id = 1, Name = "Donor", Email = "donor@test.com", Phone = "123", Password = "pw", RoleId = 1, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var firstPresent = CreatePresent(31, 2, donor.Id);
-        var secondPresent = CreatePresent(32, 1, donor.Id);
-        var lottery = CreateLottery(DateTime.UtcNow.Year);
-        context.Role.Add(role);
-        context.User.Add(donor);
-        context.Present.AddRange(firstPresent, secondPresent);
-        context.Lottery.Add(lottery);
-        context.Card.AddRange(
-            CreateCard(41, firstPresent, donor.Id),
-            CreateCard(42, firstPresent, donor.Id),
-            CreateCard(43, secondPresent, donor.Id));
-        await context.SaveChangesAsync();
-
-        var service = CreateWinnerService(context);
-        var result = await service.ProcessLotteryAsync(lottery.Id);
-
-        Assert.True(result.Success);
-        Assert.Equal(3, result.Data!.Count());
-        Assert.Equal(2, result.Data.Count(winner => winner.PresentId == firstPresent.Id));
-        Assert.Single(result.Data.Where(winner => winner.PresentId == secondPresent.Id));
-        Assert.Equal(3, result.Data.Select(winner => winner.CardId).Distinct().Count());
-        Assert.True((await context.Lottery.SingleAsync()).IsMadeOut);
-
-        var repeat = await service.ProcessLotteryAsync(lottery.Id);
-        Assert.False(repeat.Success);
-        Assert.Contains("already been completed", repeat.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task ProcessLotteryAsync_WhenAnyPresentLacksPaidCards_SavesNoPartialDraw()
-    {
-        var options = new DbContextOptionsBuilder<AppDBContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new AppDBContext(options);
-        var role = new Role { Id = 1, Name = "User", Description = "User", IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var donor = new User { Id = 1, Name = "Donor", Email = "donor@test.com", Phone = "123", Password = "pw", RoleId = 1, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var fundedPresent = CreatePresent(51, 1, donor.Id);
-        var underfundedPresent = CreatePresent(52, 2, donor.Id);
-        var lottery = CreateLottery(DateTime.UtcNow.Year);
-        context.Role.Add(role);
-        context.User.Add(donor);
-        context.Present.AddRange(fundedPresent, underfundedPresent);
-        context.Lottery.Add(lottery);
-        context.Card.AddRange(
-            CreateCard(61, fundedPresent, donor.Id),
-            CreateCard(62, underfundedPresent, donor.Id));
-        await context.SaveChangesAsync();
-
-        var result = await CreateWinnerService(context).ProcessLotteryAsync(lottery.Id);
-
-        Assert.False(result.Success);
-        Assert.Contains("requires 2 more distinct paid cards", result.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(context.Winner);
-        Assert.False((await context.Lottery.SingleAsync()).IsMadeOut);
-    }
-
-    [Fact]
-    public async Task ProcessLotteryAsync_WhenThereAreNoActivePresents_DoesNotCompleteLottery()
-    {
-        var options = new DbContextOptionsBuilder<AppDBContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new AppDBContext(options);
-        var lottery = CreateLottery(DateTime.UtcNow.Year);
-        context.Lottery.Add(lottery);
-        await context.SaveChangesAsync();
-
-        var result = await CreateWinnerService(context).ProcessLotteryAsync(lottery.Id);
-
-        Assert.False(result.Success);
-        Assert.Contains("no active presents", result.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.False((await context.Lottery.SingleAsync()).IsMadeOut);
-    }
-
-    [Fact]
-    public async Task AddLotteryAsync_RejectsDuplicateCalendarYear()
-    {
-        var options = new DbContextOptionsBuilder<AppDBContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new AppDBContext(options);
-        var dal = new LotteryDal(context, new LoggerFactory().CreateLogger<LotteryDal>());
-
-        var first = await dal.AddLotteryAsync(CreateLottery(DateTime.UtcNow.Year));
-        var duplicate = await dal.AddLotteryAsync(CreateLottery(DateTime.UtcNow.Year));
-        var nextYear = await dal.AddLotteryAsync(CreateLottery(DateTime.UtcNow.Year + 1));
-
-        Assert.True(first.Success);
-        Assert.False(duplicate.Success);
-        Assert.True(nextYear.Success);
-        var moveIntoDuplicateYear = await dal.UpdateLotteryAsync(
-            first.Data!.Single().Id,
-            new DateOnly(DateTime.UtcNow.Year + 1, 11, 1));
-        Assert.False(moveIntoDuplicateYear.Success);
-        Assert.Equal(2, context.Lottery.Count());
-    }
-
-    [Fact]
-    public async Task UpdateLotteryAsync_RejectsDateChangeAfterWinnersExist()
-    {
-        var options = new DbContextOptionsBuilder<AppDBContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new AppDBContext(options);
-        var lottery = CreateLottery(DateTime.UtcNow.Year);
-        var role = new Role { Id = 1, Name = "User", Description = "User", IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var donor = new User { Id = 1, Name = "Donor", Email = "donor@test.com", Phone = "123", Password = "pw", RoleId = 1, IsActive = true, IsDeleted = false, CreatedAt = DateTime.UtcNow };
-        var present = CreatePresent(71, 1, donor.Id);
-        var card = CreateCard(81, present, donor.Id);
-        context.Role.Add(role);
-        context.User.Add(donor);
-        context.Present.Add(present);
-        context.Lottery.Add(lottery);
-        context.Card.Add(card);
-        await context.SaveChangesAsync();
-        context.Winner.Add(new Winner
-        {
-            PresentId = present.Id,
-            CardId = card.Id,
-            LotteryId = lottery.Id,
-            IsActive = true,
-            IsDeleted = false,
-            CreatedAt = DateTime.UtcNow
-        });
-        await context.SaveChangesAsync();
-        var dal = new LotteryDal(context, new LoggerFactory().CreateLogger<LotteryDal>());
-
-        var update = await dal.UpdateLotteryAsync(lottery.Id, new DateOnly(lottery.Time.Year, 11, 1));
-
-        Assert.False(update.Success);
-        Assert.Equal(new DateOnly(DateTime.UtcNow.Year, 10, 1), (await context.Lottery.SingleAsync()).Time);
-    }
-
-    private static WinnerService CreateWinnerService(AppDBContext context) =>
-        new(new WinnerDal(context, new LoggerFactory().CreateLogger<WinnerDal>()), new FakeEmailService());
-
-    private static Present CreatePresent(int id, int quantity, int donorId) => new()
-    {
-        Id = id,
-        Name = $"Present {id}",
-        Description = "Test present",
-        DonorId = donorId,
-        CategoryId = 1,
-        ImageUrl = "https://example.com/present.jpg",
-        Quantity = quantity,
-        Price = 10,
-        IsActive = true,
-        IsDeleted = false,
-        CreatedAt = DateTime.UtcNow,
-        CreatedBy = donorId
-    };
-
-    private static Lottery CreateLottery(int year) => new()
+    private static Lottery CreateLottery(int year, LotteryStatus status) => new()
     {
         Time = new DateOnly(year, 10, 1),
-        IsMadeOut = false,
+        Status = status,
+        IsMadeOut = status == LotteryStatus.Closed,
         IsActive = true,
         IsDeleted = false,
         CreatedAt = DateTime.UtcNow
     };
 
-    private static Card CreateCard(int id, Present present, int ownerId) => new()
+    private static Card CreateCard(int id, User buyer, Present present, Lottery lottery) => new()
     {
         Id = id,
         PresentId = present.Id,
         Present = present,
+        LotteryId = lottery.Id,
+        Lottery = lottery,
+        UserId = buyer.Id,
+        User = buyer,
+        UnitPrice = present.Price,
         IsPaid = true,
+        PaidAt = DateTime.UtcNow,
         IsActive = true,
         IsDeleted = false,
         CreatedAt = DateTime.UtcNow,
-        CreatedBy = ownerId
+        CreatedBy = buyer.Id
     };
 
-    private sealed class FakeEmailService : IEmailService
+    private static WinnerService CreateWinnerService(AppDBContext context)
     {
+        var loggerFactory = new LoggerFactory();
+        var lotteryDal = new LotteryDal(context, loggerFactory.CreateLogger<LotteryDal>());
+        var winnerDal = new WinnerDal(context, lotteryDal, loggerFactory.CreateLogger<WinnerDal>());
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Email:Enabled"] = "false" })
+            .Build();
+        return new WinnerService(
+            winnerDal,
+            new WinnerEmailQueue(),
+            configuration,
+            loggerFactory.CreateLogger<WinnerService>());
     }
 }

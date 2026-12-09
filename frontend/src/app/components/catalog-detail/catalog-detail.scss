@@ -10,11 +10,17 @@
 .price { color: var(--color-highlight); font-size: 2rem; font-weight: 700; }
 .availability { color: var(--color-text-muted); font-weight: 600; }
 .detail-purchase { display: grid; gap: .75rem; max-width: 22rem; margin-top: 1.5rem; }
-.detail-purchase label { display: grid; gap: .35rem; color: var(--color-text-muted); font-size: .9rem; font-weight: 600; }
+.quantity-control { display: grid; gap: .35rem; color: var(--color-text-muted); font-size: .9rem; font-weight: 600; }
 .detail-purchase input { min-height: 2.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: .55rem .7rem; background: var(--color-surface-raised); color: var(--color-text); font: inherit; }
+.number-stepper { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: .4rem; }
+.number-stepper input[type='number'] { min-width: 0; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.number-stepper input[type='number']::-webkit-inner-spin-button, .number-stepper input[type='number']::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.number-stepper button { display: grid; width: 2.75rem; min-height: 2.75rem; place-items: center; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-text); font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.number-stepper button:focus-visible { outline: 3px solid var(--color-highlight); outline-offset: 2px; }
 .detail-purchase .quantity-error { margin: 0; color: var(--color-danger); font-size: .85rem; }
 .detail-purchase button { min-height: 2.75rem; padding: .65rem .9rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-text); font: inherit; font-weight: 700; cursor: pointer; }
-.detail-purchase button:disabled { cursor: wait; opacity: .65; }
+.detail-purchase > button:disabled { cursor: wait; opacity: .65; }
+.number-stepper button:disabled { cursor: not-allowed; }
 .detail-sign-in { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; margin-top: 1rem; padding: .65rem 1rem; border: 1px solid var(--color-accent); border-radius: var(--radius-sm); background: var(--color-accent); color: #0b1514; font-weight: 700; text-decoration: none; }
 .detail-sign-in:hover { background: var(--color-accent-strong); color: #0b1514; }
 .detail-sign-in:focus-visible { outline: 3px solid var(--color-highlight); outline-offset: 2px; }

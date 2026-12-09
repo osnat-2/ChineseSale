@@ -24,6 +24,7 @@
   --content-width: 76rem;
   --nav-height: 5rem;
   --font-sans: Inter, Heebo, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
 }
 
 * {
@@ -104,7 +105,7 @@ img {
   background: var(--color-accent);
 }
 
-.api-message-snackbar .mat-mdc-snack-bar-surface {
+.api-message-toast .p-toast-message {
   border: 1px solid var(--color-border);
   border-inline-start: 0.25rem solid var(--color-accent);
   border-radius: var(--radius-md);
@@ -114,16 +115,19 @@ img {
   font-family: var(--font-sans);
 }
 
-.api-message-success .mat-mdc-snack-bar-surface {
+.api-message-toast .p-toast-message-success {
   border-inline-start-color: var(--color-success);
 }
 
-.api-message-error .mat-mdc-snack-bar-surface {
+.api-message-toast .p-toast-message-error {
   border-inline-start-color: var(--color-danger);
 }
 
-.api-message-snackbar .mat-mdc-button.mat-mdc-snack-bar-action {
-  color: var(--color-accent-strong);
+.api-message-toast .p-toast-summary,
+.api-message-toast .p-toast-detail,
+.api-message-toast .p-toast-close-button {
+  color: var(--color-text);
+  font-family: var(--font-sans);
 }
 
 .app-content :where(.purchase-page, .management-page, .admin-dashboard, .catalog-page, .detail-page, .winner-page) {
@@ -186,6 +190,25 @@ img {
 .app-content button:disabled {
   cursor: not-allowed;
   opacity: 0.58;
+}
+
+.app-content .p-inputtext,
+.app-content .p-textarea {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.app-content .p-inputtext::placeholder,
+.app-content .p-textarea::placeholder {
+  color: var(--color-text-muted);
+}
+
+.p-component {
+  font-family: var(--font-sans);
 }
 
 .app-content .primary-link {
@@ -370,8 +393,15 @@ img {
 }
 
 .app-content .auth-container {
-  min-height: calc(100vh - var(--nav-height));
+  min-height: 0;
+  flex: 1;
   background: transparent;
+}
+
+.app-content > router-outlet + * {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 .app-content .auth-card {
@@ -495,4 +525,100 @@ img {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.filters .p-select {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.filters .p-select-label {
+  padding: 0.55rem 0.7rem;
+  color: var(--color-text);
+}
+
+.p-dialog-mask.catalog-modal-backdrop {
+  padding: 1rem;
+  background: rgb(5 8 12 / 72%);
+  backdrop-filter: blur(5px);
+}
+
+.catalog-add-dialog.p-dialog {
+  width: min(100%, 28rem);
+  max-height: min(90vh, 56rem);
+  overflow-y: auto;
+  padding: clamp(1.25rem, 4vw, 1.75rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 45%);
+}
+
+.catalog-add-dialog .p-dialog-header {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0;
+  margin-bottom: 0.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.catalog-add-dialog .p-dialog-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.35rem;
+}
+
+.catalog-add-dialog .p-dialog-content {
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.catalog-add-dialog .p-dialog-content > p {
+  color: var(--color-text-muted);
+}
+
+.catalog-add-dialog .p-dialog-content > .state-error {
+  color: var(--color-danger);
+}
+
+.catalog-add-dialog .catalog-dialog-close {
+  display: grid;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.management-form .p-select {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.management-form .p-select-label {
+  padding: 0.6rem 0.7rem;
+  color: var(--color-text);
 }

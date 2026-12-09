@@ -1,10 +1,10 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { cardModel } from '../../models/card';
 import { CardService } from '../../services/cardService/card-service';
 import { RouterLink } from '@angular/router';
 import { hasApiResponseMessage } from '../../models/api-message';
+import { PrimeUiModule } from '../../prime-ui.module';
 
 interface CardGroup {
   presentId: number;
@@ -16,7 +16,7 @@ interface CardGroup {
 // Gift Purchase Component - Display gifts for selection and purchase
 @Component({
   selector: 'app-card',
-  imports: [CommonModule, RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, PrimeUiModule],
   templateUrl: './card.html',
   styleUrl: './card.scss',
 })

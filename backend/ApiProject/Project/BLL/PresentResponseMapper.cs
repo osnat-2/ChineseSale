@@ -21,6 +21,7 @@ public class PresentResponseMapper
             {
                 Success = result.Success,
                 Message = result.Message,
+                ErrorCode = result.ErrorCode,
                 Data = null
             };
         }
@@ -45,6 +46,7 @@ public class PresentResponseMapper
             {
                 Success = result.Success,
                 Message = result.Message,
+                ErrorCode = result.ErrorCode,
                 Data = null
             };
         }
@@ -70,6 +72,11 @@ public class PresentResponseMapper
                 DeletedAt = card.DeletedAt,
                 CreatedBy = card.CreatedBy,
                 PresentId = card.PresentId,
+                LotteryId = card.LotteryId,
+                Year = card.Lottery.Time.Year,
+                UserId = card.UserId,
+                UnitPrice = card.UnitPrice,
+                PaidAt = card.PaidAt,
                 Present = card.Present == null ? null : MapPresent(card.Present, categoryNames),
                 IsPaid = card.IsPaid
             }).ToArray()

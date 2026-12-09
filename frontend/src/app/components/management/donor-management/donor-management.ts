@@ -1,20 +1,55 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { donorModel } from '../../../models/donor';
+import { presentModel } from '../../../models/present';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
+import { LocalizedCurrencyPipe } from '../../../i18n/localized-currency.pipe';
 import { CreateDonorRequest, DonorService, UpdateDonorRequest } from '../../../services/donorService/donor-service';
 import { hasApiResponseMessage } from '../../../models/api-message';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { ManagementDialogComponent } from '../management-dialog/management-dialog';
+import { PrimeUiModule } from '../../../prime-ui.module';
+import { TagModule } from 'primeng/tag';
+import { PresentService } from '../../../services/presentService/present-service';
+import { PresentImageUrlPipe } from '../../../services/presentService/present-image-url.pipe';
+import { Search } from '../../search/search';
+import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../../validation/validators';
 
 @Component({
   selector: 'app-donor-management',
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, CdkTrapFocus],
+  imports: [
+    FormsModule,
+    RouterLink,
+    TranslatePipe,
+    LocalizedCurrencyPipe,
+    PresentImageUrlPipe,
+    ManagementDialogComponent,
+    PrimeUiModule,
+    TagModule,
+    Search,
+  ],
   templateUrl: './donor-management.html',
   styleUrl: './donor-management.scss',
 })
 export class DonorManagement implements OnInit {
+  readonly passwordMinLength = PASSWORD_MIN_LENGTH;
+  readonly phoneMinLength = PHONE_MIN_LENGTH;
+  readonly phoneMaxLength = PHONE_MAX_LENGTH;
+  readonly phonePattern = PHONE_PATTERN;
+
+  private readonly presentService = inject(PresentService);
+  readonly presents = signal<presentModel[]>([]);
+  readonly presentsByDonor = computed(() => {
+    const grouped = new Map<number, presentModel[]>();
+    for (const present of this.presents()) {
+      const donorPresents = grouped.get(present.donorId) ?? [];
+      donorPresents.push(present);
+      grouped.set(present.donorId, donorPresents);
+    }
+    return grouped;
+  });
+  readonly presentsLoading = signal(true);
+  presentsLoadError = '';
   donors: donorModel[] = [];
   searchTerm = '';
   loading = false;
@@ -40,6 +75,16 @@ export class DonorManagement implements OnInit {
 
   ngOnInit(): void {
     this.loadDonors();
+    this.loadPresents();
+  }
+
+  getPresentsForDonor(donorId: number): presentModel[] {
+    return this.presentsByDonor().get(donorId) ?? [];
+  }
+
+  imageFallback(event: Event): void {
+    const image = event.target as HTMLImageElement;
+    image.src = 'assets/present-placeholder.svg';
   }
 
   clearSearch(): void {
@@ -163,6 +208,28 @@ export class DonorManagement implements OnInit {
       error: () => {
         this.loadError = this.donors.length ? 'management.refreshFailed' : 'management.loadFailed';
         this.loading = false;
+      },
+    });
+  }
+
+  private loadPresents(): void {
+    this.presentService.getAllPresents({ onlyActive: false }).subscribe({
+      next: (response) => {
+        if (!response.success) {
+          this.presentsLoadError = 'management.donorPresentsLoadFailed';
+          this.presents.set([]);
+          this.presentsLoading.set(false);
+          return;
+        }
+
+        this.presentsLoadError = '';
+        this.presents.set(response.data ?? []);
+        this.presentsLoading.set(false);
+      },
+      error: () => {
+        this.presentsLoadError = 'management.donorPresentsLoadFailed';
+        this.presents.set([]);
+        this.presentsLoading.set(false);
       },
     });
   }

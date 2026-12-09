@@ -6,6 +6,12 @@ import { Result } from '../../models/result';
 import { HttpService } from '../httpService/http-service';
 import { AuthService } from '../authService/auth-service';
 
+export interface UserProfile {
+  name: string;
+  phone: string;
+  email: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -20,6 +26,14 @@ export class UserService {
 
   register(user: userDtoModel): Observable<Result<unknown>> {
     return this.http.httpClient.post<Result<unknown>>(`${this.url}/register`, user);
+  }
+
+  getMyProfile(): Observable<Result<UserProfile>> {
+    return this.http.httpClient.get<Result<UserProfile>>(`${this.url}/profile`);
+  }
+
+  updateMyProfile(profile: UserProfile): Observable<Result<UserProfile>> {
+    return this.http.httpClient.put<Result<UserProfile>>(`${this.url}/profile`, profile);
   }
 
   logout(): void {

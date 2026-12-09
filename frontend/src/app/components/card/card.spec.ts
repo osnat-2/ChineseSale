@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { Card } from './card';
 import { CardService } from '../../services/cardService/card-service';
+import { LanguageService } from '../../i18n/language.service';
 
 describe('Card', () => {
   let component: Card;
@@ -14,6 +15,7 @@ describe('Card', () => {
   };
 
   beforeEach(async () => {
+    window.localStorage.setItem('chinese-sale-language', 'en');
     cardService.getMyCards.and.returnValue(of({ success: true, data: [] }));
     await TestBed.configureTestingModule({
       imports: [Card],
@@ -26,8 +28,11 @@ describe('Card', () => {
 
     fixture = TestBed.createComponent(Card);
     component = fixture.componentInstance;
+    TestBed.inject(LanguageService).setLanguage('en');
     fixture.detectChanges();
   });
+
+  afterEach(() => window.localStorage.removeItem('chinese-sale-language'));
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -83,7 +88,7 @@ describe('Card', () => {
 
     expect(component.cardGroups.length).toBe(1);
     expect(fixture.nativeElement.querySelector('.card-review-list li')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Your previous card list is still shown.');
+    expect(fixture.nativeElement.textContent).toContain('Cards did not update; previous list remains.');
     expect(fixture.nativeElement.querySelector('.purchase-error button')?.textContent).toContain('Retry');
   });
 
@@ -116,7 +121,17 @@ describe('Card', () => {
       presentId: 4,
       presentName: 'Laptop',
       categoryName: '',
-      cards: [{ id: 12, presentId: 4, isPaid: false, userId: 3, createdAt: new Date() }],
+      cards: [{
+        id: 12,
+        presentId: 4,
+        lotteryId: 1,
+        year: 2026,
+        unitPrice: 25,
+        paidAt: null,
+        isPaid: false,
+        userId: 3,
+        createdAt: new Date(),
+      }],
     };
 
     component.removeCard(group);

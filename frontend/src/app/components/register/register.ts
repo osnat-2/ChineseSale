@@ -1,19 +1,20 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UserService } from '../../services/userService/user-service';
 import { userDtoModel } from '../../models/ModelsDto/userDto';
-import { hasApiResponseMessage } from '../../models/api-message';
+import { hasApiResponseMessage, readApiResponseMessage, readHttpErrorMessage } from '../../models/api-message';
+import { PrimeUiModule } from '../../prime-ui.module';
+import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
 
 @Component({
   selector: 'app-register',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, PrimeUiModule],
   templateUrl: './register.html',
   styleUrl: './register.scss',
 })
-export class Register implements OnInit {
+export class Register {
   userService: UserService = inject(UserService);
   router: Router = inject(Router);
   route: ActivatedRoute = inject(ActivatedRoute);
@@ -23,6 +24,10 @@ export class Register implements OnInit {
   errorMessage: string = '';
   successMessage: string = '';
   isSubmitting: boolean = false;
+  readonly passwordMinLength = PASSWORD_MIN_LENGTH;
+  readonly phoneMinLength = PHONE_MIN_LENGTH;
+  readonly phoneMaxLength = PHONE_MAX_LENGTH;
+  readonly phonePattern = PHONE_PATTERN;
 
   ngOnInit(): void {
     this.initializeForm();
@@ -32,8 +37,13 @@ export class Register implements OnInit {
     this.registerForm = this.fb.group({
       name: ['', [Validators.required, Validators.minLength(2)]],
       email: ['', [Validators.required, Validators.email]],
-      phone: ['', [Validators.required, Validators.minLength(10)]],
-      password: ['', [Validators.required, Validators.minLength(4)]],
+      phone: ['', [
+        Validators.required,
+        Validators.minLength(PHONE_MIN_LENGTH),
+        Validators.maxLength(PHONE_MAX_LENGTH),
+        Validators.pattern(PHONE_PATTERN),
+      ]],
+      password: ['', [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)]],
     });
   }
 
@@ -52,7 +62,8 @@ export class Register implements OnInit {
       next: (response) => {
         this.isSubmitting = false;
         if (response.success !== true) {
-          this.errorMessage = 'auth.registerFailed';
+          this.errorMessage =
+            this.getRegisterErrorMessage(readApiResponseMessage(response)?.message ?? null) ?? 'auth.registerFailed';
           return;
         }
         this.successMessage = hasApiResponseMessage(response) ? '' : 'auth.registerSuccess';
@@ -62,14 +73,31 @@ export class Register implements OnInit {
           });
         }, 2000);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isSubmitting = false;
-        this.errorMessage = 'auth.registerTryAgain';
+        this.errorMessage =
+          this.getRegisterErrorMessage(readHttpErrorMessage(error)) ?? 'auth.registerTryAgain';
       },
     });
+  }
+togglePasswordVisibility(): void {
+    const passwordInput = this.registerForm.get('password');
+    if (passwordInput) {
+
+    }
   }
 
   get returnUrl(): string | null {
     return this.route.snapshot.queryParamMap.get('returnUrl');
+  }
+
+  private getRegisterErrorMessage(message: string | null): string | null {
+    if (!message) {
+      return null;
+    }
+
+    return /email.*already exists|already exists.*email/i.test(message)
+      ? 'auth.emailAlreadyExists'
+      : message;
   }
 }

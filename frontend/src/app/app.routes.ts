@@ -4,15 +4,16 @@ import { Login } from './components/login/login';
 import { Register } from './components/register/register';
 import { AdminGuard } from './guards/admin.guard';
 import { AuthGuard } from './guards/auth.guard';
-import { Catalog } from './components/catalog/catalog';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'home', pathMatch: 'full' },
   { path: 'home', component: Home },
-  { path: 'catalog', component: Catalog },
+  { path: 'about', loadComponent: () => import('./components/about/about').then((module) => module.About) },
+  { path: 'catalog', loadComponent: () => import('./components/catalog/catalog').then((module) => module.Catalog) },
   { path: 'catalog/:id', loadComponent: () => import('./components/catalog-detail/catalog-detail').then((module) => module.CatalogDetail) },
-  { path: 'present', loadComponent: () => import('./components/present/present').then((module) => module.Present), canActivate: [AdminGuard] },
-  { path: 'donor', loadComponent: () => import('./components/donor/donor').then((module) => module.Donor), canActivate: [AdminGuard] },
+  { path: 'winners', loadComponent: () => import('./components/winners/winners').then((module) => module.Winners) },
+  { path: 'present', redirectTo: 'admin/presents', pathMatch: 'full' },
+  { path: 'donor', redirectTo: 'admin/donors', pathMatch: 'full' },
   { path: 'card', loadComponent: () => import('./components/card/card').then((module) => module.Card), canActivate: [AuthGuard] },
   { path: 'payment', loadComponent: () => import('./components/payment/payment').then((module) => module.Payment), canActivate: [AuthGuard] },
   { path: 'personal-area', loadComponent: () => import('./components/personal-area/personal-area').then((module) => module.PersonalArea), canActivate: [AuthGuard] },
@@ -27,5 +28,6 @@ export const routes: Routes = [
   { path: 'admin/roles', loadComponent: () => import('./components/management/role-management/role-management').then((module) => module.RoleManagement), canActivate: [AdminGuard] },
   { path: 'admin/users', loadComponent: () => import('./components/management/user-management/user-management').then((module) => module.UserManagement), canActivate: [AdminGuard] },
   { path: 'login', component: Login },
-  { path: 'register', component: Register }
+  { path: 'register', component: Register },
+  { path: '**', loadComponent: () => import('./components/not-found/not-found').then((module) => module.NotFound) }
 ];

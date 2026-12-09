@@ -77,6 +77,11 @@ namespace Project.Controllers
             [FromQuery] string? sortBy = null,
             [FromQuery] string? sortDirection = null)
         {
+            if (!User.IsInRole("Admin"))
+            {
+                onlyActive = true;
+            }
+
             var result = await _presentService.GetAllPresentsAsync(onlyActive, search, categoryId, sortBy, sortDirection);
             return await _responseMapper.MapPresentsAsync(result);
         }
@@ -91,6 +96,11 @@ namespace Project.Controllers
             }
 
             var result = await _presentService.GetPresentsByDonorIdAsync(donorId);
+            if (result.Data != null)
+            {
+                result.Data = result.Data.Where(present => present.IsActive);
+            }
+
             return Ok(await _responseMapper.MapPresentsAsync(result));
         }
 
@@ -152,7 +162,13 @@ namespace Project.Controllers
         [HttpGet("getAllPresentsWithWinners")]
         public async Task<Result<Present>> GetAllPresentsWithWinnersAsync()
         {
-            return await _presentService.GetAllPresentsWithWinnersAsync();
+            var result = await _presentService.GetAllPresentsWithWinnersAsync();
+            if (!User.IsInRole("Admin") && result.Data != null)
+            {
+                result.Data = result.Data.Where(present => present.IsActive);
+            }
+
+            return result;
         }
     }
 }

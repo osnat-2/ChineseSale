@@ -9,6 +9,9 @@ namespace Project.Bll.Interfaces
         Task<Result<Card>> GetCardsByUserAsync(int userId, bool? isPaid = null);
         Task<Result<Card>> DeleteCardAsync(int cardId, int userId);
         Task<Result<Card>> ProcessDevelopmentPaymentAsync(int userId, decimal amount);
-        Task<object?> GetCardsWithPresentsAsync();
+        Task<Result<CardAdminDto>> GetAllCardsForAdminAsync();
+        Task<Result<CardAdminDto>> AddCardsForAdminAsync(AdminCardCreateDto request, int adminUserId);
+        Task<Result<CardAdminDto>> UpdateCardPaymentForAdminAsync(int cardId, bool isPaid);
+        Task<Result<CardAdminDto>> DeleteCardForAdminAsync(int cardId);
     }
 }

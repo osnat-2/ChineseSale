@@ -19,7 +19,8 @@ namespace Project.Dto
         public string Email { get; set; } = string.Empty;
 
         [Required]
-        [StringLength(72, MinimumLength = 4)]
+        [StringLength(PasswordRules.MaxLength, MinimumLength = PasswordRules.MinLength)]
+        [RegularExpression(@"(?s).*\S.*")]
         public string Password { get; set; } = string.Empty;
     }
 }

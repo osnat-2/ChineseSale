@@ -8,62 +8,100 @@
       <p class="eyebrow">{{ 'management.lotteryEyebrow' | translate }}</p>
       <h1>{{ 'management.lotteryTitle' | translate }}</h1>
     </div>
-    <button type="button" class="primary-action" (click)="openAddLottery()" [disabled]="loading || saving || processing">
+    <button type="button" class="primary-action" (click)="openAddLottery()" [disabled]="loading || !canCreateLottery || saving || processing" pButton>
       {{ 'lottery.add' | translate }}
     </button>
   </header>
 
-  <p *ngIf="loadError" class="state-message error" role="alert">{{ loadError | translate }}</p>
-  <p *ngIf="actionError && !lotteryFormOpen && !processConfirmationOpen" class="state-message error" role="alert">
-    {{ actionError | translate }}
-  </p>
-  <p *ngIf="successMessage" class="state-message success" role="status">{{ successMessage | translate }}</p>
-  <p *ngIf="loading" class="state-message" role="status">{{ 'management.loading' | translate }}</p>
+  @if (loadError) {
+    <p class="state-message error" role="alert">{{ loadError | translate }}</p>
+  }
+  @if (actionError && !lotteryFormOpen && !processConfirmationOpen) {
+    <p class="state-message error" role="alert">
+      {{ actionError | translate }}
+    </p>
+  }
+  @if (successMessage) {
+    <p class="state-message success" role="status">{{ successMessage | translate }}</p>
+  }
+  @if (loading) {
+    <p class="state-message" role="status">{{ 'management.loading' | translate }}</p>
+  }
+  @if (winnerResultsError) {
+    <p class="state-message error" role="alert">{{ winnerResultsError | translate }}</p>
+  }
+  @if (openLotteryLoading) {
+    <p class="state-message" role="status">{{ 'lottery.openStatusChecking' | translate }}</p>
+  }
+  @if (openLotteryError) {
+    <div class="state-message error" role="alert">
+      <span>{{ openLotteryError | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadOpenLottery()" [disabled]="openLotteryLoading" pButton>
+        {{ 'management.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (!openLotteryLoading && !openLotteryError && !openLottery?.isOpen) {
+    <p class="state-message" role="status">{{ 'lottery.noOpen' | translate }}</p>
+  }
 
   <section class="lottery-controls" aria-labelledby="annual-lottery-title">
     <h2 id="annual-lottery-title">{{ 'lottery.annualTitle' | translate }}</h2>
-    <p *ngIf="!loading && lotteries.length === 0" class="empty-state">
-      {{ 'lottery.noAnnual' | translate }}
-    </p>
-    <label class="lottery-selector">
+    @if (!loading && lotteries.length === 0) {
+      <p class="empty-state">
+        {{ 'lottery.noAnnual' | translate }}
+      </p>
+    }
+    <label id="annual-lottery-label" class="lottery-selector">
       {{ 'lottery.selectAnnual' | translate }}
-      <select
+      <p-select
+        inputId="annual-lottery-id"
+        ariaLabelledBy="annual-lottery-label"
         name="lotteryId"
+        [options]="lotteries"
+        optionLabel="time"
+        optionValue="id"
+        [placeholder]="'lottery.chooseAnnual' | translate"
         [(ngModel)]="selectedLotteryId"
         (ngModelChange)="selectLottery()"
         [disabled]="loading || lotteries.length === 0 || saving || processing">
-        <option [ngValue]="null" disabled>{{ 'lottery.chooseAnnual' | translate }}</option>
-        <option *ngFor="let lottery of lotteries" [ngValue]="lottery.id">
+        <ng-template #item let-lottery>
           {{ lottery.time }} — {{ (lottery.isMadeOut ? 'lottery.completed' : 'lottery.pending') | translate }}
-        </option>
-      </select>
+        </ng-template>
+        <ng-template #selectedItem let-lottery>
+          {{ lottery.time }} — {{ (lottery.isMadeOut ? 'lottery.completed' : 'lottery.pending') | translate }}
+        </ng-template>
+      </p-select>
     </label>
 
-    <div *ngIf="selectedLottery() as lottery" class="lottery-status">
-      <p>
-        {{ 'lottery.eventDate' | translate }}:
-        <bdi>{{ lottery.time }}</bdi>
-      </p>
-      <p>
-        {{ 'management.status' | translate }}:
-        <strong>{{ (lottery.isMadeOut ? 'lottery.completed' : 'lottery.pending') | translate }}</strong>
-      </p>
-    </div>
+    @if (selectedLottery(); as lottery) {
+      <div class="lottery-status">
+        <p>
+          {{ 'lottery.eventDate' | translate }}:
+          <bdi>{{ lottery.time }}</bdi>
+        </p>
+        <p>
+          {{ 'management.status' | translate }}:
+          <strong>{{ (lottery.isMadeOut ? 'lottery.completed' : 'lottery.pending') | translate }}</strong>
+        </p>
+      </div>
+    }
 
     <div class="form-actions">
-      <button
-        *ngIf="selectedLottery() && !selectedLottery()?.isMadeOut"
-        type="button"
-        class="secondary-action"
-        (click)="openEditLottery()"
-        [disabled]="loading || saving || processing">
-        {{ 'lottery.editDate' | translate }}
-      </button>
+      @if (selectedLottery() && isSelectedOpenLottery) {
+        <button
+          type="button"
+          class="secondary-action"
+          (click)="openEditLottery()"
+          [disabled]="loading || saving || processing" pButton>
+          {{ 'lottery.editDate' | translate }}
+        </button>
+      }
       <button
         type="button"
         class="danger-action"
         (click)="openProcessConfirmation()"
-        [disabled]="!selectedLottery() || selectedLottery()?.isMadeOut || presents.length === 0 || loading || saving || processing">
+        [disabled]="!isSelectedOpenLottery || loading || openLotteryLoading || saving || processing" pButton>
         {{ (processing ? 'lottery.processing' : 'lottery.processAll') | translate }}
       </button>
     </div>
@@ -71,130 +109,121 @@
 
   <section aria-labelledby="lottery-presents-title">
     <h2 id="lottery-presents-title">{{ 'lottery.presentsTitle' | translate }}</h2>
-    <p *ngIf="!loading && presents.length === 0" class="empty-state">
-      {{ 'lottery.noPresents' | translate }}
-    </p>
-    <ul *ngIf="presents.length > 0" class="present-list">
-      <li *ngFor="let present of presents">
-        <div>
-          <span>{{ present.name }}</span>
-          <p class="present-category">
-            <span>{{ 'catalog.category' | translate }}:</span>
-            <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-          </p>
-        </div>
-        <span>{{ present.quantity }} {{ 'lottery.winnersEach' | translate }}</span>
-      </li>
-    </ul>
+    @if (!loading && presents.length === 0) {
+      <p class="empty-state">
+        {{ 'lottery.noPresents' | translate }}
+      </p>
+    }
+    @if (presents.length > 0) {
+      <ul class="present-list">
+        @for (present of presents; track present.id) {
+          <li>
+            <div>
+              <span>{{ present.name }}</span>
+              <p class="present-category">
+                <span>{{ 'catalog.category' | translate }}:</span>
+                <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+              </p>
+            </div>
+            <span>{{ present.quantity }} {{ 'lottery.winnersEach' | translate }}</span>
+          </li>
+        }
+      </ul>
+    }
   </section>
 
-  <section *ngIf="latestWinners.length > 0" class="winner-result" aria-live="polite">
+  @if (latestWinners.length > 0) {
+    <section class="winner-result" aria-live="polite">
     <p class="eyebrow">{{ 'winner.latest' | translate }}</p>
     <h2>{{ 'winner.persisted' | translate }}</h2>
     <div class="management-search">
       <label for="winner-search">{{ 'management.searchRecords' | translate }}</label>
       <div class="management-search-controls">
-        <input id="winner-search" type="search" [(ngModel)]="winnerSearchTerm" [placeholder]="'management.searchPlaceholder' | translate">
-        <button *ngIf="winnerSearchTerm" type="button" class="secondary-action" (click)="clearWinnerSearch()">
-          {{ 'management.clearSearch' | translate }}
-        </button>
+        <app-search inputId="winner-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="winnerSearchTerm" (searchChange)="winnerSearchTerm = $event" />
+        @if (winnerSearchTerm) {
+          <button type="button" class="secondary-action" (click)="clearWinnerSearch()" pButton>
+            {{ 'management.clearSearch' | translate }}
+          </button>
+        }
       </div>
     </div>
-    <p *ngIf="!filteredWinners.length" class="empty-state">
-      {{ 'management.noSearchResults' | translate }}
-    </p>
-    <div *ngIf="filteredWinners.length > 0" class="management-table-scroll" role="region" tabindex="0" [attr.aria-label]="'winner.latest' | translate">
+    @if (!filteredWinners.length) {
+      <p class="empty-state">
+        {{ 'management.noSearchResults' | translate }}
+      </p>
+    }
+    @if (filteredWinners.length > 0) {
+      <div class="management-table-scroll" role="region" tabindex="0" [attr.aria-label]="'winner.latest' | translate">
     <table>
       <thead>
         <tr>
           <th>{{ 'winner.present' | translate }}</th>
-          <th>{{ 'winner.card' | translate }}</th>
-          <th>{{ 'winner.lottery' | translate }}</th>
+          <th>{{ 'winner.winnerName' | translate }}</th>
+          <th>{{ 'winner.lotteryDate' | translate }}</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let winner of filteredWinners">
+        @for (winner of filteredWinners; track $index) {
+          <tr>
           <td>
-            <ng-container *ngIf="presentFor(winner.presentId) as present; else unknownWinnerPresent">
-              <bdi>{{ present.name }}</bdi>
-              <span class="winner-category">{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</span>
-            </ng-container>
-            <ng-template #unknownWinnerPresent><bdi>#{{ winner.presentId }}</bdi></ng-template>
+            <bdi>{{ winner.presentName }}</bdi>
           </td>
-          <td><bdi>#{{ winner.cardId }}</bdi></td>
-          <td><bdi>#{{ winner.lotteryId }}</bdi></td>
-        </tr>
+          <td><bdi>{{ winner.winnerName }}</bdi></td>
+          <td><bdi>{{ winner.lotteryDate }}</bdi></td>
+          </tr>
+        }
       </tbody>
     </table>
     </div>
+    }
   </section>
+  }
 
-  <div *ngIf="lotteryFormOpen" class="management-modal-backdrop">
-    <section
-      class="management-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lottery-form-title"
-      cdkTrapFocus
-      [cdkTrapFocusAutoCapture]="true"
-      (keydown.escape)="closeLotteryForm()">
-      <div class="management-modal-header">
-        <h2 id="lottery-form-title">
-          {{ (editingLotteryId === null ? 'lottery.add' : 'lottery.editDate') | translate }}
-        </h2>
-        <button
-          type="button"
-          class="management-modal-close"
-          [attr.aria-label]="'management.cancel' | translate"
-          [disabled]="saving"
-          (click)="closeLotteryForm()">×</button>
-      </div>
+  @if (lotteryFormOpen) {
+    <app-management-dialog
+      [titleKey]="editingLotteryId === null ? 'lottery.add' : 'lottery.editDate'"
+      titleId="lottery-form-title"
+      [busy]="saving"
+      (dismiss)="closeLotteryForm()">
       <label class="form-field">
         {{ 'lottery.eventDate' | translate }}
-        <input type="date" name="lotteryDate" [(ngModel)]="lotteryDate" required cdkFocusInitial />
+        <input type="date" name="lotteryDate" [(ngModel)]="lotteryDate" required cdkFocusInitial pInputText />
       </label>
-      <p *ngIf="actionError" class="state-message error" role="alert">{{ actionError | translate }}</p>
+      @if (actionError) {
+        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      }
       <div class="form-actions">
-        <button type="button" class="primary-action" [disabled]="saving" (click)="saveLottery()">
+        <button type="button" class="primary-action" [disabled]="saving" (click)="saveLottery()" pButton>
           {{ (saving ? 'management.saving' : 'management.save') | translate }}
         </button>
-        <button type="button" class="secondary-action" [disabled]="saving" (click)="closeLotteryForm()">
+        <button type="button" class="secondary-action" [disabled]="saving" (click)="closeLotteryForm()" pButton>
           {{ 'management.cancel' | translate }}
         </button>
       </div>
-    </section>
-  </div>
+    </app-management-dialog>
+  }
 
-  <div *ngIf="processConfirmationOpen" class="management-modal-backdrop">
-    <section
-      class="management-modal"
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="lottery-process-title"
-      aria-describedby="lottery-process-description"
-      cdkTrapFocus
-      [cdkTrapFocusAutoCapture]="true"
-      (keydown.escape)="cancelProcessConfirmation()">
-      <div class="management-modal-header">
-        <h2 id="lottery-process-title">{{ 'lottery.confirmProcess' | translate }}</h2>
-        <button
-          type="button"
-          class="management-modal-close"
-          [attr.aria-label]="'management.cancel' | translate"
-          [disabled]="processing"
-          (click)="cancelProcessConfirmation()">×</button>
-      </div>
+  @if (processConfirmationOpen) {
+    <app-management-dialog
+      [role]="'alertdialog'"
+      titleKey="lottery.confirmProcess"
+      titleId="lottery-process-title"
+      descriptionId="lottery-process-description"
+      [busy]="processing"
+      (dismiss)="cancelProcessConfirmation()">
       <p id="lottery-process-description">{{ 'lottery.confirmProcessMessage' | translate }}</p>
       <p>{{ 'lottery.atomicWarning' | translate }}</p>
-      <p *ngIf="actionError" class="state-message error" role="alert">{{ actionError | translate }}</p>
+      @if (actionError) {
+        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      }
       <div class="form-actions">
-        <button type="button" class="danger-action" [disabled]="processing" (click)="processLottery()">
+        <button type="button" class="danger-action" [disabled]="processing" (click)="processLottery()" pButton>
           {{ (processing ? 'lottery.processing' : 'lottery.confirmProcessAction') | translate }}
         </button>
-        <button type="button" class="secondary-action" [disabled]="processing" (click)="cancelProcessConfirmation()">
+        <button type="button" class="secondary-action" [disabled]="processing" (click)="cancelProcessConfirmation()" pButton>
           {{ 'management.cancel' | translate }}
         </button>
       </div>
-    </section>
-  </div>
+    </app-management-dialog>
+  }
 </section>

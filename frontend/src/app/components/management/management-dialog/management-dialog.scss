@@ -1,0 +1,5 @@
+@use '../_management-modal' as management-modal;
+
+app-management-dialog {
+  @include management-modal.styles;
+}

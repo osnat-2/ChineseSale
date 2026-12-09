@@ -1,50 +1,68 @@
 using Microsoft.AspNetCore.Identity.UI.Services;
+using System.Net;
+using System.Net.Mail;
 
 namespace Project
 {
-    /// <summary>
-    /// Implementation of IEmailSender for sending emails
-    /// </summary>
     public class EmailSender : IEmailSender
     {
-        private readonly IConfiguration _configuration;
+        private readonly IConfiguration configuration;
 
         public EmailSender(IConfiguration configuration)
         {
-            _configuration = configuration;
+            this.configuration = configuration;
         }
 
-        /// <summary>
-        /// Send email asynchronously
-        /// </summary>
         public async Task SendEmailAsync(string email, string subject, string htmlMessage)
         {
-            // TODO: Implement actual email sending using SMTP or email service
-            // For now, this is a placeholder implementation
-            
-            // Example implementation with SMTP:
-            // using (var client = new SmtpClient())
-            // {
-            //     client.Host = _configuration["EmailSettings:SmtpHost"];
-            //     client.Port = int.Parse(_configuration["EmailSettings:SmtpPort"]);
-            //     client.EnableSsl = true;
-            //     client.Credentials = new System.Net.NetworkCredential(
-            //         _configuration["EmailSettings:SenderEmail"],
-            //         _configuration["EmailSettings:SenderPassword"]);
-            //
-            //     var mailMessage = new MailMessage
-            //     {
-            //         From = new System.Net.Mail.MailAddress(_configuration["EmailSettings:SenderEmail"]),
-            //         Subject = subject,
-            //         Body = htmlMessage,
-            //         IsBodyHtml = true
-            //     };
-            //     mailMessage.To.Add(email);
-            //
-            //     await client.SendMailAsync(mailMessage);
-            // }
+            var host = RequiredSetting("Email:SmtpHost");
+            var portValue = RequiredSetting("Email:SmtpPort");
+            var senderEmail = RequiredSetting("Email:SenderEmail");
+            var username = RequiredSetting("Email:SmtpUsername");
+            var password = RequiredSetting("Email:SmtpPassword");
+            if (!int.TryParse(portValue, out var port) || port is < 1 or > 65535)
+            {
+                throw new InvalidOperationException("Email:SmtpPort must be a valid TCP port.");
+            }
 
-            await Task.CompletedTask;
+            if (!MailAddress.TryCreate(senderEmail, out var senderAddress) ||
+                !MailAddress.TryCreate(email, out var recipientAddress))
+            {
+                throw new InvalidOperationException("Email sender or recipient address is invalid.");
+            }
+
+            var enableSslValue = configuration["Email:EnableSsl"];
+            var enableSsl = true;
+            if (!string.IsNullOrWhiteSpace(enableSslValue) &&
+                !bool.TryParse(enableSslValue, out enableSsl))
+            {
+                throw new InvalidOperationException("Email:EnableSsl must be a valid boolean.");
+            }
+
+            using var client = new SmtpClient(host, port)
+            {
+                EnableSsl = enableSsl,
+                Credentials = new NetworkCredential(username, password)
+            };
+            using var message = new MailMessage(senderAddress, recipientAddress)
+            {
+                Subject = subject,
+                Body = htmlMessage,
+                IsBodyHtml = true
+            };
+
+            await client.SendMailAsync(message);
+        }
+
+        private string RequiredSetting(string key)
+        {
+            var value = configuration[key];
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException($"{key} must be configured when winner email is enabled.");
+            }
+
+            return value;
         }
     }
 }

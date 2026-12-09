@@ -1,56 +1,68 @@
-﻿using Project.Bll.Interfaces;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Project.Bll.Interfaces;
 using Project.Dal.Interfaces;
+using Project.Dto;
 using Project.Models;
 
 namespace Project.Bll
 {
     public class WinnerService : IWinnerService
     {
-        private readonly IWinnerDal _winnerDal;
-        private readonly IEmailService _emailService;
+        private readonly IWinnerDal winnerDal;
+        private readonly WinnerEmailQueue emailQueue;
+        private readonly IConfiguration configuration;
+        private readonly ILogger<WinnerService> logger;
 
-        public WinnerService(IWinnerDal winnerDal, IEmailService emailService)
+        public WinnerService(
+            IWinnerDal winnerDal,
+            WinnerEmailQueue emailQueue,
+            IConfiguration configuration,
+            ILogger<WinnerService> logger)
         {
-            _winnerDal = winnerDal;
-            _emailService = emailService;
+            this.winnerDal = winnerDal;
+            this.emailQueue = emailQueue;
+            this.configuration = configuration;
+            this.logger = logger;
         }
 
-        public async Task<Result<Winner>> DrawWinnerForPresentAsync(int presentId, int? lotteryId = null)
+        public Task<Result<WinnerResultDto>> GetResultsAsync() =>
+            winnerDal.GetResultsAsync();
+
+        public async Task<Result<LotteryDrawResultDto>> DrawOpenLotteryAsync()
         {
-            if (presentId <= 0 || !lotteryId.HasValue || lotteryId.Value <= 0)
+            var result = await winnerDal.DrawOpenLotteryAsync();
+            var emailEnabled = configuration.GetValue<bool>("Email:Enabled");
+            if (!emailEnabled)
             {
-                return new Result<Winner>
-                {
-                    Success = false,
-                    Message = "A valid present id and annual lottery id are required.",
-                    Data = null
-                };
+                logger.LogDebug("Winner email notifications are disabled.");
+                return result;
             }
 
-            return await _winnerDal.DrawWinnerForPresentAsync(presentId, lotteryId);
+            if (!result.Success || result.Data == null)
+            {
+                return result;
+            }
+
+            var draws = result.Data.ToArray();
+            if (draws.Length != 1)
+            {
+                logger.LogError(
+                    "Lottery draw {SuccessState} returned {DrawCount} result records; winner notifications were not queued.",
+                    result.Success,
+                    draws.Length);
+                return result;
+            }
+
+            var lotteryId = draws[0].LotteryId;
+            if (!emailQueue.TryQueue(lotteryId))
+            {
+                logger.LogWarning(
+                    "Winner email queue is full; notifications for lottery {LotteryId} were not queued.",
+                    lotteryId);
+            }
+
+            return result;
         }
-
-        public Task<Result<Winner>> ProcessLotteryAsync(int lotteryId) =>
-            lotteryId > 0
-                ? _winnerDal.ProcessLotteryAsync(lotteryId)
-                : Task.FromResult(new Result<Winner>
-                {
-                    Success = false,
-                    Message = "Invalid lottery id.",
-                    Data = null
-                });
-
-        //public async Task<Result<Dictionary<Present, List<User>>>> GetPresentsWithUsersAsync()
-        //{
-        //    return await _winnerDAL.GetPresentsWithUsersAsync();
-        //}
-        //public async Task<decimal> CalculateTotalIncomeForPresentAsync()
-        //{
-        //    return await _winnerDAL.CalculateTotalIncomeForPresentAsync();
-        //}
-        //public async Task<Result<string>> SendWinnerEmailAsync()
-        //{
-        //    return await _emailService.SendAllWinnersEmailAsync();
-        //}
     }
 }

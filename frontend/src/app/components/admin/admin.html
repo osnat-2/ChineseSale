@@ -6,10 +6,12 @@
   </header>
 
   <div class="section-grid">
-    <a *ngFor="let section of sections" class="admin-card" [routerLink]="section.path">
-      <h2>{{ section.title | translate }}</h2>
-      <p>{{ section.description | translate }}</p>
-      <span>{{ 'admin.open' | translate }}</span>
-    </a>
+    @for (section of sections; track section.path) {
+      <a class="admin-card" [routerLink]="section.path">
+        <h2>{{ section.title | translate }}</h2>
+        <p>{{ section.description | translate }}</p>
+        <span>{{ 'admin.open' | translate }}</span>
+      </a>
+    }
   </div>
 </section>

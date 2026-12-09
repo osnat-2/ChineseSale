@@ -40,11 +40,40 @@ namespace Project.Dal
             }
         }
 
+        public async Task<Lottery?> GetOpenLotteryAsync()
+        {
+            var openLotteries = await dbContext.Lottery
+                .AsNoTracking()
+                .Where(lottery =>
+                    lottery.IsActive &&
+                    !lottery.IsDeleted &&
+                    !lottery.IsMadeOut)
+                .OrderBy(lottery => lottery.Id)
+                .Take(2)
+                .ToListAsync();
+
+            if (openLotteries.Count > 1)
+            {
+                logger.LogCritical(
+                    "Lottery invariant violated: found {OpenLotteryCount} open lotteries with IDs {LotteryIds}.",
+                    openLotteries.Count,
+                    openLotteries.Select(lottery => lottery.Id));
+                throw new InvalidOperationException("More than one open lottery exists.");
+            }
+
+            return openLotteries.SingleOrDefault();
+        }
+
         public async Task<Result<Lottery>> AddLotteryAsync(Lottery lottery)
         {
             try
             {
                 await using var transaction = await BeginSerializableTransactionAsync();
+                if (await GetOpenLotteryAsync() != null)
+                {
+                    return Failure("Another lottery is already open. Close it before creating a new lottery.");
+                }
+
                 var existingForYear = await dbContext.Lottery
                     .AnyAsync(existing => existing.Time.Year == lottery.Time.Year);
                 if (existingForYear)
@@ -53,6 +82,8 @@ namespace Project.Dal
                 }
 
                 var now = DateTime.UtcNow;
+                lottery.Status = LotteryStatus.Open;
+                lottery.DrawnAt = null;
                 lottery.IsMadeOut = false;
                 lottery.IsActive = true;
                 lottery.IsDeleted = false;
@@ -93,8 +124,8 @@ namespace Project.Dal
                     return Failure("Lottery not found.");
                 }
 
-                if (lottery.IsMadeOut || await dbContext.Winner.AnyAsync(winner =>
-                        winner.LotteryId == id && winner.IsActive && !winner.IsDeleted))
+                if (lottery.Status == LotteryStatus.Closed ||
+                    await dbContext.LotteryPresent.AnyAsync(snapshot => snapshot.LotteryId == id))
                 {
                     return Failure("A lottery cannot be changed after processing has started.");
                 }

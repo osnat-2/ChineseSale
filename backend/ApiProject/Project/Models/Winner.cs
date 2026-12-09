@@ -13,5 +13,8 @@ namespace Project.Models
         [Required]
         public int LotteryId { get; set; }
         public Lottery Lottery { get; set; }
+        [Required]
+        public int LotteryPresentId { get; set; }
+        public LotteryPresent LotteryPresent { get; set; } = null!;
     }
 }

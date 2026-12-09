@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,8 +10,12 @@ import { PresentInput, PresentService } from '../../../services/presentService/p
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { LocalizedCurrencyPipe } from '../../../i18n/localized-currency.pipe';
 import { hasApiResponseMessage } from '../../../models/api-message';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { PresentImageUrlPipe } from '../../../services/presentService/present-image-url.pipe';
+import { ManagementDialogComponent } from '../management-dialog/management-dialog';
+import { PrimeUiModule } from '../../../prime-ui.module';
+import { SelectModule } from 'primeng/select';
+import { TagModule } from 'primeng/tag';
+import { Search } from '../../search/search';
 
 interface PresentFormValue extends Omit<PresentInput, 'donorId' | 'categoryId'> {
   donorId: number | null;
@@ -21,7 +24,7 @@ interface PresentFormValue extends Omit<PresentInput, 'donorId' | 'categoryId'> 
 
 @Component({
   selector: 'app-present-management',
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, CdkTrapFocus, PresentImageUrlPipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search],
   templateUrl: './present-management.html',
   styleUrl: './present-management.scss',
 })
@@ -36,6 +39,7 @@ export class PresentManagement implements OnInit, OnDestroy {
   saving = false;
   editingPresentId: number | null = null;
   deleteConfirmationId: number | null = null;
+  readonly maximumPresentValue = 2147483647;
   loadError = '';
   referenceError = '';
   actionError = '';
@@ -43,6 +47,38 @@ export class PresentManagement implements OnInit, OnDestroy {
   formValue = this.emptyForm();
   selectedImageFile: File | null = null;
   private selectedImagePreviewUrl = '';
+  private donorOptionsSource: donorModel[] | null = null;
+  private donorOptionsSelectedId: number | null = null;
+  private donorOptionsValue: Array<donorModel & { disabled: boolean }> = [];
+  private categoryOptionsSource: categoryModel[] | null = null;
+  private categoryOptionsSelectedId: number | null = null;
+  private categoryOptionsValue: Array<categoryModel & { disabled: boolean }> = [];
+
+  get donorOptions() {
+    if (this.donorOptionsSource !== this.donors || this.donorOptionsSelectedId !== this.formValue.donorId) {
+      this.donorOptionsSource = this.donors;
+      this.donorOptionsSelectedId = this.formValue.donorId;
+      this.donorOptionsValue = this.donors.map((donor) => ({
+        ...donor,
+        disabled: !donor.isActive && donor.id !== this.formValue.donorId,
+      }));
+    }
+
+    return this.donorOptionsValue;
+  }
+
+  get categoryOptions() {
+    if (this.categoryOptionsSource !== this.categories || this.categoryOptionsSelectedId !== this.formValue.categoryId) {
+      this.categoryOptionsSource = this.categories;
+      this.categoryOptionsSelectedId = this.formValue.categoryId;
+      this.categoryOptionsValue = this.categories.map((category) => ({
+        ...category,
+        disabled: !category.isActive && category.id !== this.formValue.categoryId,
+      }));
+    }
+
+    return this.categoryOptionsValue;
+  }
 
   constructor(
     private readonly presentService: PresentService,
@@ -69,6 +105,22 @@ export class PresentManagement implements OnInit, OnDestroy {
 
   clearSearch(): void {
     this.searchTerm = '';
+  }
+
+  canAdjustPresentNumber(field: 'quantity' | 'price', adjustment: -1 | 1): boolean {
+    const currentValue = this.formValue[field];
+    const minimum = field === 'quantity' ? 1 : 0;
+    const nextValue = currentValue + adjustment;
+    return Number.isInteger(currentValue) &&
+      currentValue >= minimum &&
+      nextValue >= minimum &&
+      nextValue <= this.maximumPresentValue;
+  }
+
+  adjustPresentNumber(field: 'quantity' | 'price', adjustment: -1 | 1): void {
+    if (this.canAdjustPresentNumber(field, adjustment)) {
+      this.formValue[field] += adjustment;
+    }
   }
 
   ngOnInit(): void {

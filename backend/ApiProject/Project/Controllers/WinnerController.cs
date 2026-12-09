@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Project.Bll.Interfaces;
+using Project.Dto;
 using Project.Models;
 
 namespace Project.Controllers
@@ -17,13 +18,12 @@ namespace Project.Controllers
             _winnerService = winnerService;
         }
 
-        [HttpPost("draw/{presentId:int}")]
-        public async Task<ActionResult<Result<Winner>>> DrawWinner(
-            int presentId,
-            [FromQuery] int? lotteryId = null)
+        [AllowAnonymous]
+        [HttpGet("results")]
+        public async Task<ActionResult<Result<WinnerResultDto>>> GetResults()
         {
-            var result = await _winnerService.DrawWinnerForPresentAsync(presentId, lotteryId);
-            return result.Success ? Ok(result) : BadRequest(result);
+            var result = await _winnerService.GetResultsAsync();
+            return Ok(result);
         }
     }
 }

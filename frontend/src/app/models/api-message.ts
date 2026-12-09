@@ -40,6 +40,19 @@ export function readHttpErrorMessage(error: unknown): string | null {
   return readApiResponseMessage(error.error, true)?.message ?? null;
 }
 
+export function readHttpErrorCode(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null || !('error' in error)) {
+    return null;
+  }
+
+  const body: unknown = error.error;
+  if (typeof body !== 'object' || body === null || !('errorCode' in body)) {
+    return null;
+  }
+
+  return typeof body.errorCode === 'string' ? body.errorCode : null;
+}
+
 export function hasApiResponseMessage(body: unknown): boolean {
   return readApiResponseMessage(body) !== null;
 }

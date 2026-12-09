@@ -325,6 +325,11 @@ namespace Project.Dal
                 user.RoleId = userDetails.RoleId;
                 user.Role = userDetails.Role;
                 user.IsActive = userDetails.IsActive;
+                if (userDetails.Password != null)
+                {
+                    user.Password = userDetails.Password;
+                }
+
                 user.UpdatedAt = DateTime.UtcNow;
                 await dbContext.SaveChangesAsync();
 
@@ -338,6 +343,90 @@ namespace Project.Dal
             catch (Exception ex)
             {
                 logger.LogError(ex, "An error occurred while updating managed user {UserId}.", id);
+                throw;
+            }
+        }
+
+        public async Task<Result<User>> GetUserProfileAsync(int userId)
+        {
+            try
+            {
+                var user = await dbContext.User
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.Id == userId && item.IsActive);
+                if (user == null)
+                {
+                    return new Result<User>
+                    {
+                        Success = false,
+                        Message = "User was not found.",
+                        Data = null
+                    };
+                }
+
+                return new Result<User>
+                {
+                    Success = true,
+                    Message = "User profile fetched successfully.",
+                    Data = new[] { user }
+                };
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "An error occurred while loading user profile {UserId}.", userId);
+                throw;
+            }
+        }
+
+        public async Task<Result<User>> UpdateUserProfileAsync(int userId, User profileDetails)
+        {
+            try
+            {
+                var user = await dbContext.User
+                    .FirstOrDefaultAsync(item => item.Id == userId && item.IsActive);
+                if (user == null)
+                {
+                    return new Result<User>
+                    {
+                        Success = false,
+                        Message = "User was not found.",
+                        Data = null
+                    };
+                }
+
+                var emailInUse = await dbContext.User.AnyAsync(item =>
+                    item.Id != userId && item.Email == profileDetails.Email);
+                if (emailInUse)
+                {
+                    return new Result<User>
+                    {
+                        Success = false,
+                        Message = "Email already exists.",
+                        Data = null
+                    };
+                }
+
+                user.Name = profileDetails.Name;
+                user.Phone = profileDetails.Phone;
+                user.Email = profileDetails.Email;
+                if (profileDetails.Password != null)
+                {
+                    user.Password = profileDetails.Password;
+                }
+
+                user.UpdatedAt = DateTime.UtcNow;
+                await dbContext.SaveChangesAsync();
+
+                return new Result<User>
+                {
+                    Success = true,
+                    Message = "User profile updated successfully.",
+                    Data = new[] { user }
+                };
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "An error occurred while updating user profile {UserId}.", userId);
                 throw;
             }
         }

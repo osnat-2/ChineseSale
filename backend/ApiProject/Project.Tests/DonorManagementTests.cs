@@ -234,5 +234,10 @@ public class DonorManagementTests
             Task.FromResult(DonorResult());
 
         public Task<Result<User>> DeleteManagedUserAsync(int id) => Task.FromResult(DonorResult());
+
+        public Task<Result<User>> GetUserProfileAsync(int userId) => Task.FromResult(DonorResult());
+
+        public Task<Result<User>> UpdateUserProfileAsync(int userId, UserProfileUpdateDto profileDto) =>
+            Task.FromResult(DonorResult());
     }
 }

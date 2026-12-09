@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { categoryModel } from '../../../models/category';
@@ -6,11 +5,15 @@ import { CategoryService } from '../../../services/categoryService/category-serv
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { RouterLink } from '@angular/router';
 import { hasApiResponseMessage } from '../../../models/api-message';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { ManagementDialogComponent } from '../management-dialog/management-dialog';
+import { PrimeUiModule } from '../../../prime-ui.module';
+import { CheckboxModule } from 'primeng/checkbox';
+import { TagModule } from 'primeng/tag';
+import { Search } from '../../search/search';
 
 @Component({
   selector: 'app-category-management',
-  imports: [CommonModule, RouterLink, FormsModule, TranslatePipe, CdkTrapFocus],
+  imports: [RouterLink, FormsModule, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search],
   templateUrl: './category-management.html',
   styleUrl: './category-management.scss',
 })

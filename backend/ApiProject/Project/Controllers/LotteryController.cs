@@ -27,6 +27,13 @@ namespace Project.Controllers
             return result.Success ? Ok(result) : StatusCode(StatusCodes.Status500InternalServerError, result);
         }
 
+        [AllowAnonymous]
+        [HttpGet("open")]
+        public async Task<ActionResult<LotteryOpenDto>> GetOpenLottery()
+        {
+            return Ok(await _lotteryService.GetOpenLotteryAsync());
+        }
+
         [HttpPost]
         public async Task<ActionResult<Result<Lottery>>> AddLottery([FromBody] LotteryDto lotteryDto)
         {
@@ -41,20 +48,16 @@ namespace Project.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
-        [HttpPost("{id:int}/process")]
-        public async Task<ActionResult<Result<Winner>>> ProcessLottery(int id)
+        [HttpPost("draw")]
+        public async Task<IActionResult> DrawOpenLottery()
         {
-            var result = await _winnerService.ProcessLotteryAsync(id);
-            return result.Success ? Ok(result) : BadRequest(result);
-        }
+            var result = await _winnerService.DrawOpenLotteryAsync();
+            if (!result.Success || result.Data == null)
+            {
+                return BadRequest(new { errorCode = result.ErrorCode, message = result.Message });
+            }
 
-        [HttpPost("draw/{presentId:int}")]
-        public async Task<ActionResult<Result<Winner>>> DrawWinner(
-            int presentId,
-            [FromQuery] int? lotteryId = null)
-        {
-            var result = await _winnerService.DrawWinnerForPresentAsync(presentId, lotteryId);
-            return result.Success ? Ok(result) : BadRequest(result);
+            return Ok(result.Data.Single());
         }
     }
 }

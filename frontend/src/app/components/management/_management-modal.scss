@@ -1,17 +1,12 @@
 @mixin styles {
-  .management-modal-backdrop {
-    position: fixed;
-    z-index: 1000;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    overflow-y: auto;
+  .p-dialog-mask.management-modal-backdrop {
     padding: 1rem;
     background: rgb(5 8 12 / 76%);
     backdrop-filter: blur(5px);
   }
 
-  .management-modal {
+  .management-modal.p-dialog {
+    display: flex;
     width: min(100%, 42rem);
     max-height: min(90vh, 56rem);
     overflow-y: auto;
@@ -23,23 +18,27 @@
     box-shadow: var(--shadow-card);
   }
 
-  .management-modal-header {
+  .management-modal .p-dialog-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
   }
 
-  .management-modal-header h2 {
+  .management-modal .p-dialog-title {
     margin: 0;
   }
 
-  .management-modal-close {
+  .management-modal .management-modal-close {
     display: grid;
     flex: 0 0 auto;
     width: 2.5rem;
-    min-height: 2.5rem;
+    height: 2.5rem;
     place-items: center;
     padding: 0;
     border: 1px solid var(--color-border);
@@ -50,6 +49,18 @@
     font: inherit;
     font-size: 1.5rem;
     line-height: 1;
+  }
+
+  .management-modal .management-modal-close .p-button-label {
+    font-weight: 400;
+  }
+
+  .management-modal .p-dialog-content {
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
   }
 
   .management-modal .management-form {

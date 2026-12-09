@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -25,6 +25,7 @@ describe('Login', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    localStorage.setItem('chinese-sale-language', 'en');
     userService = jasmine.createSpyObj<UserService>('UserService', ['login']);
     returnUrl = null;
 
@@ -146,6 +147,38 @@ describe('Login', () => {
     expect(authService.getToken()).toBeNull();
     expect(localStorage.getItem('authToken')).toBeNull();
     expect(component.errorMessage).toBe('auth.loginFailed');
+  });
+
+  it('shows a translated rate-limit message using Retry-After seconds', () => {
+    userService.login.and.returnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 429,
+        headers: new HttpHeaders({ 'Retry-After': '42' }),
+      })),
+    );
+    setValidCredentials();
+
+    component.login();
+    fixture.detectChanges();
+
+    expect(component.errorMessage).toBe('auth.tooManyAttemptsWithRetry');
+    expect(component.errorMessageParams).toEqual({ seconds: 42 });
+    expect(fixture.nativeElement.textContent).toContain('Try again in 42 seconds.');
+  });
+
+  it('uses the one-minute rate-limit message when Retry-After is absent', () => {
+    userService.login.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 429 })),
+    );
+    setValidCredentials();
+
+    component.login();
+    fixture.detectChanges();
+
+    expect(component.errorMessage).toBe('auth.tooManyAttempts');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Too many attempts, try again in a minute.'
+    );
   });
 
   function completeLoginWithRole(role: string): void {

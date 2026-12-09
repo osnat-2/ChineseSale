@@ -3,8 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Result } from '../../models/result';
-import { lotteryModel } from '../../models/lottery';
-import { winnerModel } from '../../models/winner';
+import { LotteryDrawResultModel, lotteryModel, OpenLotteryModel } from '../../models/lottery';
 import { HttpService } from '../httpService/http-service';
 
 export interface LotteryInput {
@@ -23,6 +22,10 @@ export class LotteryService {
     return this.httpClient.get<Result<lotteryModel>>(this.url);
   }
 
+  getOpenLottery(): Observable<OpenLotteryModel> {
+    return this.httpClient.get<OpenLotteryModel>(`${this.url}/open`);
+  }
+
   addLottery(lottery: LotteryInput): Observable<Result<lotteryModel>> {
     return this.httpClient.post<Result<lotteryModel>>(this.url, lottery);
   }
@@ -31,12 +34,7 @@ export class LotteryService {
     return this.httpClient.put<Result<lotteryModel>>(`${this.url}/${id}`, lottery);
   }
 
-  processLottery(lotteryId: number): Observable<Result<winnerModel>> {
-    return this.httpClient.post<Result<winnerModel>>(`${this.url}/${lotteryId}/process`, {});
-  }
-
-  drawWinner(presentId: number, lotteryId?: number): Observable<Result<winnerModel>> {
-    const suffix = lotteryId === undefined ? '' : `?lotteryId=${lotteryId}`;
-    return this.httpClient.post<Result<winnerModel>>(`${this.url}/draw/${presentId}${suffix}`, {});
+  drawOpenLottery(): Observable<LotteryDrawResultModel> {
+    return this.httpClient.post<LotteryDrawResultModel>(`${this.url}/draw`, {});
   }
 }

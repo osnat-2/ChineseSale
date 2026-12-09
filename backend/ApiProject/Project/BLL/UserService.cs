@@ -33,7 +33,7 @@ namespace Project.Bll
 
         public async Task<Result<string>> Login(string email, string password)
         {
-            if (!Validator.ValidEmail(email) || string.IsNullOrWhiteSpace(password))
+            if (!Validator.ValidEmail(email) || !Validator.ValidLoginPassword(password))
             {
                 return new Result<string>
                 {
@@ -54,7 +54,7 @@ namespace Project.Bll
             }
 
             // השוואת סיסמאות: האם הסיסמה שהוזנה תואמת לסיסמה המוצפנת
-            bool isPasswordValid = BCrypt.Net.BCrypt.Verify(password, user.Password);
+            bool isPasswordValid = VerifyPassword(password, user.Password);
 
             if (!isPasswordValid)
             {
@@ -99,28 +99,40 @@ namespace Project.Bll
 
         public async Task<Result<User>> Register(UserDto userDto)
         {
-            if (userDto != null)
+            if (userDto == null ||
+                !Validator.ValidateData(userDto.Name, userDto.Email, userDto.Phone) ||
+                !Validator.ValidPassword(userDto.Password))
             {
-                var user = await _userDal.GetUserByEmail(userDto.Email);
-                if (user == null && Validator.ValidateData(userDto.Name, userDto.Email, userDto.Phone))
+                return new Result<User>
                 {
-                    var u = _mapper.Map<User>(userDto);
-                    if (u == null)
-                        return new Result<User>
-                        {
-                            Success = false,
-                            Message = "failed to map object",
-                            Data = null
-                        };
-                    return await CreateUserAsync(u, UserRole);
-                }
+                    Success = false,
+                    Message = "Invalid user details. Passwords must be between 8 and 100 characters.",
+                    Data = null
+                };
             }
-            return new Result<User>
+
+            if (await _userDal.GetUserByEmail(userDto.Email) != null)
             {
-                Success = false,
-                Message = "Error details",
-                Data = null
-            };
+                return new Result<User>
+                {
+                    Success = false,
+                    Message = "An account with this email already exists.",
+                    Data = null
+                };
+            }
+
+            var user = _mapper.Map<User>(userDto);
+            if (user == null)
+            {
+                return new Result<User>
+                {
+                    Success = false,
+                    Message = "Failed to create the user.",
+                    Data = null
+                };
+            }
+
+            return await CreateUserAsync(user, UserRole);
         }
 
         public async Task<Result<User>> AddDonor(UserDto userDto) => await AddPrivilegedUserAsync(userDto, DonorRole);
@@ -177,8 +189,7 @@ namespace Project.Bll
             if (userDto == null ||
                 createdBy <= 0 ||
                 !Validator.ValidateData(userDto.Name, userDto.Email, userDto.Phone) ||
-                string.IsNullOrWhiteSpace(userDto.Password) ||
-                userDto.Password.Length is < 4 or > 72 ||
+                !Validator.ValidPassword(userDto.Password) ||
                 userDto.RoleId <= 0)
             {
                 return new Result<User>
@@ -205,7 +216,7 @@ namespace Project.Bll
                 Name = userDto.Name.Trim(),
                 Phone = userDto.Phone.Trim(),
                 Email = userDto.Email.Trim(),
-                Password = BCrypt.Net.BCrypt.HashPassword(userDto.Password),
+                Password = HashPassword(userDto.Password),
                 RoleId = role.Id,
                 Role = role,
                 IsActive = true,
@@ -221,6 +232,7 @@ namespace Project.Bll
             if (id <= 0 ||
                 userDto == null ||
                 !Validator.ValidateData(userDto.Name, userDto.Email, userDto.Phone) ||
+                (userDto.Password != null && !Validator.ValidPassword(userDto.Password)) ||
                 userDto.RoleId <= 0)
             {
                 return new Result<User>
@@ -251,6 +263,11 @@ namespace Project.Bll
                 Role = role,
                 IsActive = userDto.IsActive
             };
+            if (userDto.Password != null)
+            {
+                details.Password = HashPassword(userDto.Password);
+            }
+
             return await _userDal.UpdateManagedUserAsync(id, details);
         }
 
@@ -269,11 +286,67 @@ namespace Project.Bll
             return _userDal.DeleteManagedUserAsync(id);
         }
 
+        public async Task<Result<User>> GetUserProfileAsync(int userId)
+        {
+            if (userId <= 0)
+            {
+                return new Result<User>
+                {
+                    Success = false,
+                    Message = "Invalid user id.",
+                    Data = null
+                };
+            }
+
+            return await _userDal.GetUserProfileAsync(userId);
+        }
+
+        public async Task<Result<User>> UpdateUserProfileAsync(
+            int userId,
+            UserProfileUpdateDto profileDto)
+        {
+            if (userId <= 0 ||
+                profileDto == null ||
+                !Validator.ValidateData(profileDto.Name, profileDto.Email, profileDto.Phone) ||
+                (profileDto.Password != null && !Validator.ValidPassword(profileDto.Password)) ||
+                profileDto.Name.Trim().Length is < 2 or > 100 ||
+                profileDto.Phone.Trim().Length is < 9 or > 20 ||
+                profileDto.Email.Trim().Length > 100)
+            {
+                return new Result<User>
+                {
+                    Success = false,
+                    Message = "Invalid user profile details.",
+                    Data = null
+                };
+            }
+
+            var profileDetails = new User
+            {
+                Name = profileDto.Name.Trim(),
+                Phone = profileDto.Phone.Trim(),
+                Email = profileDto.Email.Trim()
+            };
+            if (profileDto.Password != null)
+            {
+                profileDetails.Password = HashPassword(profileDto.Password);
+            }
+
+            return await _userDal.UpdateUserProfileAsync(userId, profileDetails);
+        }
+
         private async Task<Result<User>> AddPrivilegedUserAsync(UserDto userDto, string roleName)
         {
-            if (userDto == null || !Validator.ValidateData(userDto.Name, userDto.Email, userDto.Phone))
+            if (userDto == null ||
+                !Validator.ValidateData(userDto.Name, userDto.Email, userDto.Phone) ||
+                !Validator.ValidPassword(userDto.Password))
             {
-                return new Result<User> { Success = false, Message = "Invalid user details", Data = null };
+                return new Result<User>
+                {
+                    Success = false,
+                    Message = "Invalid user details. Passwords must be between 8 and 100 characters.",
+                    Data = null
+                };
             }
 
             if (await _userDal.GetUserByEmail(userDto.Email) != null)
@@ -296,8 +369,37 @@ namespace Project.Bll
             user.RoleId = role.Id;
             user.IsActive = true;
             user.IsDeleted = false;
-            user.Password = BCrypt.Net.BCrypt.HashPassword(user.Password);
+            user.Password = HashPassword(user.Password!);
             return await _userDal.Register(user);
+        }
+
+        private static string HashPassword(string password) =>
+            Encoding.UTF8.GetByteCount(password) <= PasswordRules.BcryptMaximumBytes
+                ? BCrypt.Net.BCrypt.HashPassword(password)
+                : BCrypt.Net.BCrypt.EnhancedHashPassword(password);
+
+        private static bool VerifyPassword(string password, string? passwordHash)
+        {
+            if (string.IsNullOrEmpty(passwordHash))
+            {
+                return false;
+            }
+
+            if (Encoding.UTF8.GetByteCount(password) <= PasswordRules.BcryptMaximumBytes &&
+                BCrypt.Net.BCrypt.Verify(
+                    password,
+                    passwordHash,
+                    enhancedEntropy: false,
+                    hashType: BCrypt.Net.HashType.SHA384))
+            {
+                return true;
+            }
+
+            return BCrypt.Net.BCrypt.Verify(
+                password,
+                passwordHash,
+                enhancedEntropy: true,
+                hashType: BCrypt.Net.HashType.SHA384);
         }
     }
 }

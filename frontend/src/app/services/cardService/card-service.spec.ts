@@ -20,16 +20,30 @@ describe('CardService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('posts the selected present and quantity and reads the message response as text', () => {
-    service.addCard({ presentId: 7, quantity: 3 }).subscribe((message) => {
-      expect(message).toBe('Card added successfully.');
+  it('posts the selected present and quantity and reads the created-card response', () => {
+    service.addCard({ presentId: 7, quantity: 3 }).subscribe((response) => {
+      expect(response.success).toBeTrue();
+      expect(response.data?.[0].unitPrice).toBe(25);
+      expect(response.data?.[0].lotteryId).toBe(5);
     });
 
     const request = httpTestingController.expectOne(service.url);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ presentId: 7, quantity: 3 });
-    expect(request.request.responseType).toBe('text');
-    request.flush('Card added successfully.');
+    request.flush({
+      success: true,
+      message: null,
+      data: [{
+        id: 12,
+        presentId: 7,
+        lotteryId: 5,
+        year: 2026,
+        userId: 3,
+        unitPrice: 25,
+        isPaid: false,
+        paidAt: null,
+      }],
+    });
   });
 
   it('defaults existing single-card calls to quantity one', () => {
@@ -37,7 +51,7 @@ describe('CardService', () => {
 
     const request = httpTestingController.expectOne(service.url);
     expect(request.request.body).toEqual({ presentId: 7, quantity: 1 });
-    request.flush('Card added successfully.');
+    request.flush({ success: true, message: null, data: [] });
   });
 
   it('reads the card removal message as text', () => {
@@ -66,5 +80,30 @@ describe('CardService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(paymentRequest);
     request.flush({ success: true, message: null, data: [] });
+  });
+
+  it('uses the Admin card listing and mutation endpoints', () => {
+    service.getAllCardsForAdmin().subscribe();
+    const list = httpTestingController.expectOne(`${service.url}/all`);
+    expect(list.request.method).toBe('GET');
+    list.flush({ success: true, message: null, data: [] });
+
+    const createPayload = { userId: 8, presentId: 4, quantity: 3 };
+    service.addCardsForAdmin(createPayload).subscribe();
+    const create = httpTestingController.expectOne(`${service.url}/admin`);
+    expect(create.request.method).toBe('POST');
+    expect(create.request.body).toEqual(createPayload);
+    create.flush({ success: true, message: null, data: null });
+
+    service.updateCardPaymentForAdmin(12, true).subscribe();
+    const update = httpTestingController.expectOne(`${service.url}/admin/12`);
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toEqual({ isPaid: true });
+    update.flush({ success: true, message: null, data: null });
+
+    service.deleteCardForAdmin(12).subscribe();
+    const remove = httpTestingController.expectOne(`${service.url}/admin/12`);
+    expect(remove.request.method).toBe('DELETE');
+    remove.flush({ success: true, message: null, data: null });
   });
 });

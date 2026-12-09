@@ -28,13 +28,6 @@ namespace Project.Controllers
             _responseMapper = responseMapper;
         }
 
-        //[Authorize(Roles = "Manager")]
-        [HttpGet("/api/card/getCardsByPresent")]
-        public async Task<IActionResult> GetCardsWithPresentsAsync()
-        {
-           return Ok(await _cardService.GetCardsWithPresentsAsync());
-        }
-
         //[RaffleBlock]
         [HttpPost]
         public async Task<IActionResult> AddCard(CardDto cardDto)
@@ -42,9 +35,81 @@ namespace Project.Controllers
             var result = await _cardService.AddCard(cardDto, GetUserId());
             if (result.Success)
             {
-                return Ok(result.Message);
+                return Ok(await _responseMapper.MapCardsAsync(result));
             }
-            return BadRequest(result.Message);
+            return BadRequest(new { errorCode = result.ErrorCode, message = result.Message });
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpGet("all")]
+        public async Task<IActionResult> GetAllCardsForAdmin()
+        {
+            return Ok(await _cardService.GetAllCardsForAdminAsync());
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost("admin")]
+        public async Task<IActionResult> AddCardsForAdmin([FromBody] AdminCardCreateDto request)
+        {
+            var result = await _cardService.AddCardsForAdminAsync(request, GetUserId());
+            return result.Success ? Ok(result) : BadRequest(result);
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("admin/{id:int}")]
+        public async Task<IActionResult> UpdateCardPaymentForAdmin(
+            int id,
+            [FromBody] AdminCardPaymentDto request)
+        {
+            if (id <= 0)
+            {
+                return BadRequest(new Result<CardAdminDto>
+                {
+                    Success = false,
+                    Message = "Invalid card id.",
+                    Data = null
+                });
+            }
+
+            var result = await _cardService.UpdateCardPaymentForAdminAsync(id, request.IsPaid!.Value);
+            if (result.Success)
+            {
+                return Ok(result);
+            }
+
+            return result.Message == "Card not found."
+                ? NotFound(result)
+                : BadRequest(result);
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("admin/{id:int}")]
+        public async Task<IActionResult> DeleteCardForAdmin(int id)
+        {
+            if (id <= 0)
+            {
+                return BadRequest(new Result<CardAdminDto>
+                {
+                    Success = false,
+                    Message = "Invalid card id.",
+                    Data = null
+                });
+            }
+
+            var result = await _cardService.DeleteCardForAdminAsync(id);
+            if (result.Success)
+            {
+                return Ok(result);
+            }
+
+            if (result.Message == "Card not found.")
+            {
+                return NotFound(result);
+            }
+
+            return result.Message != null && result.Message.Contains("Winner", StringComparison.Ordinal)
+                ? Conflict(result)
+                : BadRequest(result);
         }
 
         [HttpGet("my")]
@@ -66,6 +131,10 @@ namespace Project.Controllers
             if (result.Success)
             {
                 return Ok(result.Message);
+            }
+            if (result.Message?.Contains("Winner", StringComparison.Ordinal) == true)
+            {
+                return Conflict(result.Message);
             }
             return BadRequest(result.Message);
         }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity.UI.Services;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -12,6 +13,7 @@ using Project.Dal;
 using Project.Dal.Interfaces;
 using Project.Json;
 using Project.Middlewares;
+using Project.RateLimiting;
 using Serilog;
 using System.Text;
 
@@ -100,6 +102,8 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IUserDal, UserDal>();
 builder.Services.AddScoped<IWinnerService, WinnerService>();
 builder.Services.AddScoped<IWinnerDal, WinnerDal>();
+builder.Services.AddSingleton<WinnerEmailQueue>();
+builder.Services.AddHostedService<WinnerEmailBackgroundService>();
 builder.Services.AddScoped<IEmailSender, EmailSender>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 
@@ -111,7 +115,7 @@ var jwtSection = builder.Configuration.GetSection("JWTSettings");
 var jwtSettings = jwtSection.Get<JWTSettings>();
 if (jwtSettings == null ||
     string.IsNullOrWhiteSpace(jwtSettings.SecretKey) ||
-    Encoding.UTF8.GetByteCount(jwtSettings.SecretKey) < 18 ||
+    Encoding.UTF8.GetByteCount(jwtSettings.SecretKey) < 32 ||
     string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
     string.IsNullOrWhiteSpace(jwtSettings.Audience) ||
     jwtSettings.ExpirationInMinutes <= 0)
@@ -163,6 +167,7 @@ builder.Services.AddCors(options =>
             .AllowAnyHeader()
             .AllowAnyMethod());
 });
+builder.Services.AddLoginRateLimiting(builder.Configuration);
 
 var app = builder.Build();
 
@@ -186,6 +191,7 @@ if (app.Environment.IsDevelopment())
 
 // Enable CORS middleware
 app.UseCors("MyAllowSpecificOrigins");
+app.UseRateLimiter();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 

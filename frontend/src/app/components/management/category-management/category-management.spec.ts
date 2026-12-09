@@ -59,12 +59,40 @@ describe('CategoryManagement', () => {
   it('opens create and update forms in a modal', () => {
     component.openAddForm();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
 
     component.openEditForm({ id: 3, name: 'Books', isActive: true });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#category-form-title')?.textContent).toContain('Edit category');
+  });
+
+  it('closes the category form through the shared dialog', () => {
+    component.openAddForm();
+    fixture.detectChanges();
+    const closeButton = fixture.nativeElement.querySelector(
+      'app-management-dialog .management-modal-close'
+    ) as HTMLButtonElement;
+
+    closeButton.click();
+    fixture.detectChanges();
+
+    expect(component.formOpen).toBeFalse();
+  });
+
+  it('does not dismiss the category form while saving', () => {
+    component.openAddForm();
+    component.saving = true;
+    fixture.detectChanges();
+    const closeButton = fixture.nativeElement.querySelector(
+      'app-management-dialog .management-modal-close'
+    ) as HTMLButtonElement;
+
+    expect(closeButton.disabled).toBeTrue();
+    closeButton.click();
+    fixture.detectChanges();
+
+    expect(component.formOpen).toBeTrue();
   });
 
   it('creates a category and refreshes the server list', () => {
@@ -94,7 +122,8 @@ describe('CategoryManagement', () => {
     expect(categoryService.deleteCategory).not.toHaveBeenCalled();
     component.requestDelete(3);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alertdialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-management-dialog [role="alertdialog"][aria-modal="true"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#delete-category-title')?.textContent).toContain('Delete category');
     component.deleteCategory(3);
     expect(categoryService.deleteCategory).toHaveBeenCalledWith(3);
   });

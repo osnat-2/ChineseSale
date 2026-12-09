@@ -1,4 +1,5 @@
 ﻿using System.Text.RegularExpressions;
+using Project.Dto;
 
 namespace Project.Validators
 {
@@ -27,6 +28,14 @@ namespace Project.Validators
         {
             return !string.IsNullOrWhiteSpace(name);
         }
+
+        public static bool ValidPassword(string password) =>
+            !string.IsNullOrWhiteSpace(password) &&
+            password.Length is >= PasswordRules.MinLength and <= PasswordRules.MaxLength;
+
+        public static bool ValidLoginPassword(string password) =>
+            !string.IsNullOrWhiteSpace(password) &&
+            password.Length <= PasswordRules.MaxLength;
 
         public static bool ValidateData(string name, string email, string phone)
         {

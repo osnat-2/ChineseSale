@@ -1,11 +1,10 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-admin',
-  imports: [CommonModule, TranslatePipe, RouterLink],
+  imports: [TranslatePipe, RouterLink],
   templateUrl: './admin.html',
   styleUrl: './admin.scss',
 })

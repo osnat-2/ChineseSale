@@ -442,17 +442,12 @@ namespace Project.Dal
             }
         }
 
-        // Get all presents along with winner info (if any) using existing Present model with Include
         public async Task<Result<Present>> GetAllPresentsWithWinnersAsync()
         {
             try
             {
                 var presents = await dbContext.Present
                     .Include(p => p.Donor)
-                    .ToListAsync();
-
-                // Load winners for each present (no explicit Include, but Winner table has PresentId)
-                var winnersByPresentId = await dbContext.Winner
                     .ToListAsync();
 
                 logger.LogInformation("Fetched presents with winner info.");
