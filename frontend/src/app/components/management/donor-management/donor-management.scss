@@ -1,0 +1,63 @@
+@use '../management-shared';
+
+.donor-gifts {
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.75rem;
+}
+
+.donor-gifts summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.donor-gifts-count {
+  min-width: 1.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+  text-align: center;
+}
+
+.donor-gifts-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.donor-gift {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.donor-gift img {
+  width: 4rem;
+  height: 4rem;
+  flex: 0 0 4rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.donor-gift-details {
+  min-width: 0;
+}
+
+.donor-gift-details h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.donor-gift-details p {
+  font-size: 0.9rem;
+}

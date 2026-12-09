@@ -1,0 +1,267 @@
+<section class="management-page">
+  <header class="management-header">
+    <div>
+      <a routerLink="/admin" class="management-back-link">
+        <span class="management-back-arrow" aria-hidden="true">←</span>
+        {{ 'management.backToMenu' | translate }}
+      </a>
+      <p class="eyebrow">{{ 'management.presentEyebrow' | translate }}</p>
+      <h1>{{ 'management.presentTitle' | translate }}</h1>
+    </div>
+    <button type="button" class="primary-action" (click)="openAddForm()" pButton>
+      {{ 'management.addPresent' | translate }}
+    </button>
+  </header>
+
+  @if (actionError && !formOpen && deleteConfirmationId === null) {
+    <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+  }
+  @if (actionSuccess) {
+    <p class="state-message success" role="status">{{ actionSuccess | translate }}</p>
+  }
+  @if (loadError) {
+    <div class="state-message error" role="alert">
+      <span>{{ loadError | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadPresents()" [disabled]="loadingPresents" pButton>
+        {{ 'management.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (referenceError && !formOpen) {
+    <div class="state-message error" role="alert">
+      <span>{{ referenceError | translate }}</span>
+      <button type="button" class="secondary-action" (click)="retryFormReferences()" [disabled]="loadingReferences" pButton>
+        {{ 'management.retry' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (formOpen) {
+    <app-management-dialog
+      [titleKey]="editingPresentId === null ? 'forms.addPresent' : 'forms.editPresent'"
+      titleId="present-form-title"
+      [busy]="saving"
+      (dismiss)="closeForm()">
+    <form #presentForm="ngForm" class="management-form" (ngSubmit)="savePresent(presentForm)">
+        @if (actionError) {
+          <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+        }
+
+        <label>
+          {{ 'management.name' | translate }}
+          <input name="name" [(ngModel)]="formValue.name" required minlength="1" maxlength="100" pattern=".*\S.*" cdkFocusInitial pInputText>
+        </label>
+
+        <label>
+          {{ 'management.description' | translate }}
+          <textarea name="description" [(ngModel)]="formValue.description" required maxlength="2000" pattern=".*\S.*" rows="4" pTextarea></textarea>
+        </label>
+
+        <label id="present-donor-label">
+          {{ 'management.donor' | translate }}
+          <p-select
+            inputId="present-donor-id"
+            ariaLabelledBy="present-donor-label"
+            name="donorId"
+            [options]="donorOptions"
+            optionLabel="name"
+            optionValue="id"
+            optionDisabled="disabled"
+            [placeholder]="'management.chooseDonor' | translate"
+            [(ngModel)]="formValue.donorId"
+            required>
+            <ng-template #item let-donor>
+              {{ donor.name }}{{ donor.isActive ? '' : ' (' + ('management.inactive' | translate) + ')' }}
+            </ng-template>
+            <ng-template #selectedItem let-donor>
+              {{ donor.name }}{{ donor.isActive ? '' : ' (' + ('management.inactive' | translate) + ')' }}
+            </ng-template>
+          </p-select>
+        </label>
+
+        <label id="present-category-label">
+          {{ 'management.category' | translate }}
+          <p-select
+            inputId="present-category-id"
+            ariaLabelledBy="present-category-label"
+            name="categoryId"
+            [options]="categoryOptions"
+            optionLabel="name"
+            optionValue="id"
+            optionDisabled="disabled"
+            [placeholder]="'management.chooseCategory' | translate"
+            [(ngModel)]="formValue.categoryId"
+            required>
+            <ng-template #item let-category>
+              {{ category.name }}
+            </ng-template>
+            <ng-template #selectedItem let-category>{{ category.name }}</ng-template>
+          </p-select>
+        </label>
+
+        <label>
+          {{ 'management.imageUrl' | translate }}
+          <input
+            name="presentImage"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            [required]="imageIsRequired"
+            (change)="onImageSelected($event)">
+        </label>
+        <p>{{ 'management.imageUploadHint' | translate }}</p>
+        @if (imagePreviewUrl) {
+          <img
+            class="present-image-preview"
+            [src]="(imagePreviewUrl | presentImageUrl)"
+            [alt]="'management.imagePreview' | translate">
+        }
+
+        <div class="form-grid">
+          <div class="numeric-field">
+            <label for="present-quantity">{{ 'management.quantity' | translate }}</label>
+            <div class="number-stepper">
+              <button
+                type="button"
+                [disabled]="!canAdjustPresentNumber('quantity', -1)"
+                [attr.aria-label]="'management.decreaseQuantity' | translate"
+                (click)="adjustPresentNumber('quantity', -1)" pButton>-</button>
+              <input id="present-quantity" name="quantity" type="number" [(ngModel)]="formValue.quantity" required min="1" [max]="maximumPresentValue" step="1" pInputText>
+              <button
+                type="button"
+                [disabled]="!canAdjustPresentNumber('quantity', 1)"
+                [attr.aria-label]="'management.increaseQuantity' | translate"
+                (click)="adjustPresentNumber('quantity', 1)" pButton>+</button>
+            </div>
+          </div>
+          <div class="numeric-field">
+            <label for="present-price">{{ 'management.price' | translate }}</label>
+            <div class="number-stepper">
+              <button
+                type="button"
+                [disabled]="!canAdjustPresentNumber('price', -1)"
+                [attr.aria-label]="'management.decreasePrice' | translate"
+                (click)="adjustPresentNumber('price', -1)" pButton>-</button>
+              <input id="present-price" name="price" type="number" [(ngModel)]="formValue.price" required min="0" [max]="maximumPresentValue" step="1" pInputText>
+              <button
+                type="button"
+                [disabled]="!canAdjustPresentNumber('price', 1)"
+                [attr.aria-label]="'management.increasePrice' | translate"
+                (click)="adjustPresentNumber('price', 1)" pButton>+</button>
+            </div>
+          </div>
+        </div>
+        <p>{{ 'management.quantityHint' | translate }}</p>
+
+        @if (loadingReferences) {
+          <p class="state-message">{{ 'management.loadingReferences' | translate }}</p>
+        }
+        @if (referenceError) {
+          <div class="state-message error" role="alert">
+            <span>{{ referenceError | translate }}</span>
+            <button type="button" class="secondary-action" (click)="retryFormReferences()" [disabled]="loadingReferences" pButton>
+              {{ 'management.retry' | translate }}
+            </button>
+          </div>
+        }
+        @if (!loadingReferences && (!donors.length || !categories.length)) {
+          <p class="state-message error" role="alert">
+            {{ 'management.referenceRequired' | translate }}
+          </p>
+        }
+
+        <div class="form-actions">
+          <button type="submit" class="primary-action" [disabled]="presentForm.invalid || (imageIsRequired && !selectedImageFile) || saving || loadingReferences || !donors.length || !categories.length" pButton>
+            {{ (saving ? 'management.saving' : 'management.save') | translate }}
+          </button>
+          <button type="button" class="secondary-action" [disabled]="saving" (click)="closeForm()" pButton>
+            {{ 'management.cancel' | translate }}
+          </button>
+        </div>
+    </form>
+    </app-management-dialog>
+  }
+
+  @if (loadingPresents && !presents.length) {
+    <p class="state-message" role="status">{{ 'management.loading' | translate }}</p>
+  }
+  @if (loadingPresents && presents.length) {
+    <p class="state-message" role="status" aria-live="polite">{{ 'management.refreshing' | translate }}</p>
+  }
+  @if (!loadingPresents && !loadError && presents.length === 0) {
+    <p class="empty-state">
+      {{ 'management.presentEmpty' | translate }}
+    </p>
+  }
+
+  @if (presents.length > 0) {
+    <div class="management-search" [attr.aria-busy]="loadingPresents">
+      <label for="present-search">{{ 'management.searchRecords' | translate }}</label>
+      <div class="management-search-controls">
+        <app-search inputId="present-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm" (searchChange)="searchTerm = $event" />
+        @if (searchTerm) {
+          <button type="button" class="secondary-action" (click)="clearSearch()" pButton>
+            {{ 'management.clearSearch' | translate }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+  @if (!loadingPresents && !loadError && presents.length > 0 && !filteredPresents.length) {
+    <p class="empty-state">
+      {{ 'management.noSearchResults' | translate }}
+    </p>
+  }
+
+  @if (filteredPresents.length > 0) {
+    <div class="management-cards" [attr.aria-busy]="loadingPresents">
+      @for (present of filteredPresents; track present.id) {
+        <article class="management-card">
+      <div class="card-heading">
+        <h2>{{ present.name }}</h2>
+        <p-tag
+          [styleClass]="present.isActive ? 'status' : 'status inactive'"
+          [severity]="present.isActive ? 'success' : 'warn'"
+          [value]="(present.isActive ? 'management.active' : 'management.inactive') | translate" />
+      </div>
+      <p>{{ present.description }}</p>
+      <dl>
+        <div><dt>{{ 'management.category' | translate }}</dt><dd>{{ categoryName(present) || ('catalog.categoryUnavailable' | translate) }}</dd></div>
+        <div><dt>{{ 'management.quantity' | translate }}</dt><dd>{{ present.quantity }}</dd></div>
+        <div><dt>{{ 'management.price' | translate }}</dt><dd>{{ present.price | localizedCurrency:'ILS' }}</dd></div>
+      </dl>
+      <div class="card-actions">
+        <button type="button" class="secondary-action" (click)="openEditForm(present)" pButton>
+          {{ 'management.update' | translate }}
+        </button>
+        <button type="button" class="danger-action" (click)="requestDelete(present.id)" pButton>
+          {{ 'management.delete' | translate }}
+        </button>
+      </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (deleteConfirmationId; as presentId) {
+    <app-management-dialog
+      [role]="'alertdialog'"
+      titleKey="management.deletePresentTitle"
+      titleId="delete-present-title"
+      descriptionId="delete-present-description"
+      [busy]="saving"
+      (dismiss)="cancelDelete()">
+      <p id="delete-present-description">{{ 'management.confirmDeletePresent' | translate }}</p>
+      @if (actionError) {
+        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      }
+      <div class="form-actions">
+        <button type="button" class="danger-action" [disabled]="saving" (click)="deletePresent(presentId)" pButton>
+          {{ (saving ? 'management.saving' : 'management.confirm') | translate }}
+        </button>
+        <button type="button" class="secondary-action" [disabled]="saving" (click)="cancelDelete()" pButton>
+          {{ 'management.cancel' | translate }}
+        </button>
+      </div>
+    </app-management-dialog>
+  }
+</section>

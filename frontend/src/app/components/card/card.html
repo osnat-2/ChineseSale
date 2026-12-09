@@ -1,0 +1,71 @@
+<main class="purchase-page">
+  <a routerLink="/catalog">{{ 'card.back' | translate }}</a>
+  <header class="purchase-header">
+    <p class="eyebrow">{{ 'card.eyebrow' | translate }}</p>
+    <h1>{{ 'card.title' | translate }}</h1>
+    <p>{{ 'card.intro' | translate }}</p>
+  </header>
+
+  @if (loading && !cardGroups.length) {
+    <p class="purchase-state" role="status">{{ 'card.loading' | translate }}</p>
+  }
+  @if (loading && cardGroups.length) {
+    <p class="purchase-state purchase-refresh" role="status" aria-live="polite">
+      {{ 'card.refreshing' | translate }}
+    </p>
+  }
+  @if (errorMessage) {
+    <div class="purchase-message purchase-error" role="alert">
+      <span>{{ errorMessage | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadCards()" [disabled]="loading || submitting" pButton>
+        {{ 'card.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (successMessage) {
+    <p class="purchase-message purchase-success" role="status">{{ successMessage | translate }}</p>
+  }
+
+  @if (!loading && !errorMessage && cardGroups.length === 0) {
+    <section class="purchase-empty info-card">
+      <h2>{{ 'card.emptyTitle' | translate }}</h2>
+      <p>{{ 'card.empty' | translate }}</p>
+      <a class="primary-link" routerLink="/catalog">{{ 'card.browse' | translate }}</a>
+    </section>
+  }
+
+  @if (cardGroups.length) {
+    <section class="card-review info-card" [attr.aria-busy]="loading || submitting">
+      <div class="card-review-heading">
+        <h2>{{ 'card.selection' | translate }}</h2>
+        <span>{{ 'card.selectedCount' | translate:{count: totalCardCount} }}</span>
+      </div>
+      <ul class="card-review-list">
+        @for (group of cardGroups; track group.presentId) {
+          <li>
+            <div class="card-present">
+              <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
+              <p class="present-category">
+                <span>{{ 'catalog.category' | translate }}:</span>
+                <bdi>{{ group.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+              </p>
+              <p>{{ 'card.cardCount' | translate:{count: group.cards.length} }}</p>
+            </div>
+            <button
+              type="button"
+              class="remove-card-action"
+              (click)="removeCard(group)"
+              [disabled]="submitting || loading"
+              [attr.aria-label]="'card.removeOneFor' | translate:{name: group.presentName || ('card.presentUnavailable' | translate)}" pButton>
+              {{ 'card.removeOne' | translate }}
+            </button>
+          </li>
+        }
+      </ul>
+      <div class="card-review-actions">
+        <a routerLink="/catalog">{{ 'card.browse' | translate }}</a>
+        <a class="primary-link" routerLink="/payment">{{ 'card.checkout' | translate }}</a>
+      </div>
+    </section>
+  }
+</main>

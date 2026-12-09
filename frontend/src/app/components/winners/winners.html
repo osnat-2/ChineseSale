@@ -1,0 +1,42 @@
+<section class="winners-page">
+  <header class="page-header">
+    <p class="eyebrow">{{ 'winners.eyebrow' | translate }}</p>
+    <h1>{{ 'winners.title' | translate }}</h1>
+    <p class="intro">{{ 'winners.intro' | translate }}</p>
+  </header>
+
+  @if (loading) {
+    <p class="state-message" role="status">{{ 'winners.loading' | translate }}</p>
+  }
+  @if (errorMessage) {
+    <p class="state-message error" role="alert">{{ errorMessage | translate }}</p>
+  }
+  @if (!loading && !errorMessage && winnerGroups.length === 0) {
+    <p class="state-message empty-state">{{ 'winners.empty' | translate }}</p>
+  }
+  @if (!loading && !errorMessage && winnerGroups.length > 0) {
+    <div class="winner-grid">
+      @for (group of winnerGroups; track group.key) {
+        <article class="winner-card">
+          <img
+            [src]="(group.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
+            [alt]="group.presentName"
+            (error)="imageFallback($event)" />
+          <div class="winner-card-content">
+            <h2><bdi>{{ group.presentName }}</bdi></h2>
+            <p class="lottery-date">
+              <span>{{ 'winners.lotteryDate' | translate }}</span>
+              <bdi>{{ group.lotteryDate }}</bdi>
+            </p>
+            <h3>{{ 'winners.winnerNames' | translate }}</h3>
+            <ul>
+              @for (name of group.winnerNames; track $index) {
+                <li><bdi>{{ name }}</bdi></li>
+              }
+            </ul>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

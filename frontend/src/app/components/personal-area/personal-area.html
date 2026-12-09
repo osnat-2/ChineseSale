@@ -1,0 +1,351 @@
+<main class="purchase-page">
+  <a routerLink="/home">{{ 'personal.back' | translate }}</a>
+  <h1>{{ 'personal.title' | translate }}</h1>
+
+  <section class="personal-section profile-section" aria-labelledby="personal-details-heading">
+    <p-card styleClass="personal-section-content">
+      <h2 id="personal-details-heading">{{ 'personal.details' | translate }}</h2>
+      @if (profileLoading) {
+        <p role="status">{{ 'personal.profileLoading' | translate }}</p>
+      }
+      @if (profileLoadError) {
+        <div class="purchase-message purchase-error" role="alert">
+          <span>{{ profileLoadError | translate }}</span>
+          <button type="button" (click)="loadProfile()" [disabled]="profileLoading" pButton>
+            {{ 'personal.retry' | translate }}
+          </button>
+        </div>
+      }
+
+      @if (!profileLoading && !profileLoadError) {
+        <div class="profile-overview">
+          <div class="profile-avatar" aria-hidden="true">{{ profileInitials || '?' }}</div>
+          <div class="profile-identity">
+            <h3>{{ profile.name || ('personal.notProvided' | translate) }}</h3>
+          </div>
+          @if (!profileEditing) {
+            <button
+              class="edit-profile"
+              type="button"
+              (click)="openProfileEdit()"
+              pButton>
+              {{ 'personal.edit' | translate }}
+            </button>
+          }
+        </div>
+
+        @if (!profileEditing) {
+          <dl class="personal-details">
+          <div>
+            <dt>{{ 'personal.email' | translate }}</dt>
+            <dd>{{ profile.email || ('personal.notProvided' | translate) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'personal.phone' | translate }}</dt>
+            <dd>{{ profile.phone || ('personal.notProvided' | translate) }}</dd>
+          </div>
+          </dl>
+        }
+
+        @if (profileActionError) {
+          <p class="purchase-message purchase-error" role="alert">
+            {{ profileActionError | translate }}
+          </p>
+        }
+        @if (profileSuccessMessage) {
+          <p class="purchase-message purchase-success" role="status">
+            {{ profileSuccessMessage | translate }}
+          </p>
+        }
+
+        @if (profileEditing) {
+          <form
+            #profileForm="ngForm"
+            class="profile-edit-form"
+            (ngSubmit)="saveProfile(profileForm)"
+            novalidate>
+          <label for="profile-name">{{ 'personal.name' | translate }}</label>
+          <input
+            id="profile-name"
+            name="name"
+            [(ngModel)]="profileDraft.name"
+            required
+            minlength="2"
+            maxlength="100"
+            pattern=".*\S.*"
+            [disabled]="profileSaving"
+            pInputText>
+          @if (profileSubmitted && profileForm.controls['name']?.invalid) {
+            <p class="field-error" role="alert">
+              {{ 'personal.invalidName' | translate }}
+            </p>
+          }
+
+          <label for="profile-email">{{ 'personal.email' | translate }}</label>
+          <input
+            id="profile-email"
+            name="email"
+            type="email"
+            [(ngModel)]="profileDraft.email"
+            required
+            maxlength="100"
+            [disabled]="profileSaving"
+            pInputText>
+          @if (profileSubmitted && profileForm.controls['email']?.invalid) {
+            <p class="field-error" role="alert">
+              {{ 'personal.invalidEmail' | translate }}
+            </p>
+          }
+
+          <label for="profile-phone">{{ 'personal.phone' | translate }}</label>
+          <input
+            id="profile-phone"
+            name="phone"
+            type="tel"
+            [(ngModel)]="profileDraft.phone"
+            required
+            [minlength]="phoneMinLength"
+            [maxlength]="phoneMaxLength"
+            [pattern]="phonePattern"
+            [disabled]="profileSaving"
+            pInputText>
+          @if (profileSubmitted && profileForm.controls['phone']?.invalid) {
+            <p class="field-error" role="alert">
+              {{ 'personal.invalidPhone' | translate }}
+            </p>
+          }
+
+          <div class="profile-edit-actions">
+            <button type="submit" [disabled]="profileSaving" pButton>
+              {{ (profileSaving ? 'personal.saving' : 'personal.save') | translate }}
+            </button>
+            <button type="button" (click)="cancelProfileEdit()" [disabled]="profileSaving" pButton>
+              {{ 'personal.cancel' | translate }}
+            </button>
+          </div>
+          </form>
+        }
+      }
+    </p-card>
+  </section>
+
+  @if (isDonor) {
+    <section class="personal-section" aria-labelledby="personal-donated-presents-heading">
+    <p-card styleClass="personal-section-content">
+    <h2 id="personal-donated-presents-heading">{{ 'personal.donatedPresents' | translate }}</h2>
+    @if (loadingDonatedPresents && !donatedPresents.length) {
+      <p role="status">
+        {{ 'personal.donatedLoading' | translate }}
+      </p>
+    }
+    @if (loadingDonatedPresents && donatedPresents.length) {
+      <p role="status" aria-live="polite">
+        {{ 'personal.donatedRefreshing' | translate }}
+      </p>
+    }
+    @if (donatedPresentError) {
+      <div class="purchase-message purchase-error" role="alert">
+        <span>{{ donatedPresentError | translate }}</span>
+        <button type="button" (click)="loadDonatedPresents()" [disabled]="loadingDonatedPresents" pButton>
+          {{ 'personal.retry' | translate }}
+        </button>
+      </div>
+    }
+    @if (!loadingDonatedPresents && !donatedPresentError && donatedPresents.length === 0) {
+      <p>
+        {{ 'personal.noDonatedPresents' | translate }}
+      </p>
+    }
+    @if (donatedPresents.length) {
+      <ul class="personal-card-list" [attr.aria-busy]="loadingDonatedPresents">
+        @for (present of donatedPresents; track present.id) {
+          <li>
+        <div>
+          <h3>{{ present.name || ('personal.presentUnavailable' | translate) }}</h3>
+          <p class="present-category">
+            <span>{{ 'catalog.category' | translate }}:</span>
+            <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+          </p>
+          @if (present.description) {
+            <p>{{ present.description }}</p>
+          }
+          <span>{{ 'personal.donatedQuantity' | translate:{count: present.quantity} }}</span>
+        </div>
+            @if (!present.isActive) {
+              <p-tag
+                styleClass="personal-card-status"
+                severity="warn"
+                [value]="'personal.inactivePresent' | translate" />
+            }
+          </li>
+        }
+      </ul>
+    }
+    </p-card>
+    </section>
+  }
+
+  @if (!isDonor) {
+    <section class="personal-section" aria-labelledby="personal-cards-heading">
+    <p-card styleClass="personal-section-content">
+    <div class="personal-section-heading">
+      <h2 id="personal-cards-heading">{{ 'personal.cards' | translate }}</h2>
+      <div class="personal-actions">
+        <!-- <a routerLink="/card">{{ 'personal.manageCards' | translate }}</a> -->
+        @if (unpaidCardSummaries.length) {
+          <a routerLink="/payment">{{ 'personal.checkout' | translate }}</a>
+        }
+      </div>
+    </div>
+    @if (loading && !hasCardData) {
+      <p role="status">{{ 'personal.loading' | translate }}</p>
+    }
+    @if (loading && hasCardData) {
+      <p role="status" aria-live="polite">{{ 'personal.refreshing' | translate }}</p>
+    }
+    @if (errorMessage) {
+      <div class="purchase-message purchase-error" role="alert">
+        <span>{{ errorMessage | translate }}</span>
+        <button type="button" (click)="loadCards()" [disabled]="loading" pButton>{{ 'personal.retry' | translate }}</button>
+      </div>
+    }
+    @if (cardActionError) {
+      <p class="purchase-message purchase-error" role="alert">
+        {{ cardActionError | translate }}
+      </p>
+    }
+    @if (openLotteryLoading) {
+      <p class="purchase-message" role="status">{{ 'lottery.openStatusChecking' | translate }}</p>
+    }
+    @if (openLotteryError) {
+      <div class="purchase-message purchase-error" role="alert">
+        <span>{{ 'lottery.openStatusFailed' | translate }}</span>
+        <button type="button" (click)="loadOpenLottery()" [disabled]="openLotteryLoading" pButton>
+          {{ 'personal.retry' | translate }}
+        </button>
+      </div>
+    }
+    @if (!openLotteryLoading && !openLotteryError && !openLottery?.isOpen) {
+      <p class="purchase-message" role="status">{{ 'lottery.noOpenPurchases' | translate }}</p>
+    }
+    @if (!loading && !errorMessage && paidCardSummaries.length === 0 && unpaidCardSummaries.length === 0) {
+      <p>
+        {{ 'personal.empty' | translate }}
+      </p>
+    }
+    @if (hasCardData) {
+      <div class="personal-summary" [attr.aria-busy]="loading">
+      <section aria-labelledby="paid-cards-heading">
+        <h3 id="paid-cards-heading">{{ 'personal.paidCards' | translate }}</h3>
+        @if (!loading && paidCardSummaries.length === 0) {
+          <p>{{ 'personal.noPaidCards' | translate }}</p>
+        }
+        <div class="personal-present-grid">
+          @for (summary of paidCardSummaries; track summary.presentId) {
+            <article class="personal-present-card">
+            <div class="personal-present-image">
+              <img
+                [src]="(summary.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
+                [alt]="summary.presentName"
+                (error)="imageFallback($event)">
+            </div>
+            <div class="personal-present-content">
+              <p class="personal-present-label">{{ 'catalog.present' | translate }}</p>
+              <h4>{{ summary.presentName || ('personal.presentUnavailable' | translate) }}</h4>
+              <p class="present-category">
+                <span>{{ 'catalog.category' | translate }}:</span>
+                <bdi>{{ summary.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+              </p>
+              @if (summary.description) {
+                <p class="personal-present-description">{{ summary.description }}</p>
+              }
+              <strong class="personal-present-price">
+                {{ 'personal.cardTotal' | translate }}: {{ summary.totalPrice | localizedCurrency }}
+              </strong>
+              <div class="personal-present-status">
+                <p-tag
+                  styleClass="personal-card-status is-paid"
+                  severity="success"
+                  [value]="'personal.paid' | translate" />
+                @if (!summary.presentIsActive) {
+                  <p-tag
+                    styleClass="personal-card-status"
+                    severity="warn"
+                    [value]="'personal.inactivePresent' | translate" />
+                }
+              </div>
+              <span class="personal-card-count">{{ 'personal.cardCount' | translate:{count: summary.count} }}</span>
+            </div>
+            </article>
+          }
+        </div>
+      </section>
+      <section aria-labelledby="unpaid-cards-heading">
+        <h3 id="unpaid-cards-heading">{{ 'personal.unpaidCards' | translate }}</h3>
+        @if (!loading && unpaidCardSummaries.length === 0) {
+          <p>{{ 'personal.noUnpaidCards' | translate }}</p>
+        }
+        <div class="personal-present-grid">
+          @for (summary of unpaidCardSummaries; track summary.presentId) {
+            <article class="personal-present-card">
+            <div class="personal-present-image">
+              <img
+                [src]="(summary.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
+                [alt]="summary.presentName"
+                (error)="imageFallback($event)">
+            </div>
+            <div class="personal-present-content">
+              <p class="personal-present-label">{{ 'catalog.present' | translate }}</p>
+              <h4>{{ summary.presentName || ('personal.presentUnavailable' | translate) }}</h4>
+              <p class="present-category">
+                <span>{{ 'catalog.category' | translate }}:</span>
+                <bdi>{{ summary.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+              </p>
+              @if (summary.description) {
+                <p class="personal-present-description">{{ summary.description }}</p>
+              }
+              <strong class="personal-present-price">
+                {{ 'personal.cardTotal' | translate }}: {{ summary.totalPrice | localizedCurrency }}
+              </strong>
+              <div class="personal-present-status">
+                <p-tag
+                  styleClass="personal-card-status"
+                  severity="warn"
+                  [value]="'personal.unpaid' | translate" />
+                @if (!summary.presentIsActive) {
+                  <p-tag
+                    styleClass="personal-card-status"
+                    severity="warn"
+                    [value]="'personal.inactivePresent' | translate" />
+                }
+              </div>
+              <div
+                class="personal-card-quantity"
+                role="group"
+                [attr.aria-label]="'personal.cardCount' | translate:{count: summary.count}"
+                [attr.aria-busy]="cardMutationInProgress || loading">
+                <button
+                  type="button"
+                  [disabled]="cardMutationInProgress || loading"
+                  [attr.aria-label]="'personal.removeOneCardFor' | translate:{name: summary.presentName}"
+                  (click)="removeOneCard(summary)"
+                  pButton>-</button>
+                <output>{{ summary.count }}</output>
+                <button
+                  type="button"
+                  [disabled]="cardMutationInProgress || loading || !summary.presentIsActive || !canPurchase"
+                  [attr.aria-label]="'personal.addOneCardFor' | translate:{name: summary.presentName}"
+                  (click)="addOneCard(summary)"
+                  pButton>+</button>
+              </div>
+            </div>
+            </article>
+          }
+        </div>
+      </section>
+    </div>
+    }
+    </p-card>
+    </section>
+  }
+</main>

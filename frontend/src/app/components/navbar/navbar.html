@@ -1,0 +1,55 @@
+<header class="site-header">
+  <nav class="site-nav" [attr.aria-label]="'nav.main' | translate">
+    <a class="brand" routerLink="/home" [attr.aria-label]="'nav.brandHome' | translate">
+      <span class="brand-mark" aria-hidden="true">C</span>
+      <span>Chinese <strong>Sale</strong></span>
+    </a>
+
+    <button
+      #menuToggle
+      class="nav-menu-toggle"
+      type="button"
+      [attr.aria-expanded]="menuOpen"
+      aria-controls="site-navigation-content"
+      [attr.aria-label]="(menuOpen ? 'nav.closeMenu' : 'nav.openMenu') | translate"
+      (click)="toggleMenu()" pButton>
+      <span aria-hidden="true">{{ menuOpen ? '×' : '☰' }}</span>
+    </button>
+
+    <div id="site-navigation-content" class="nav-content" [class.is-open]="menuOpen">
+      <div class="nav-links">
+        <a routerLink="/about" routerLinkActive="is-active" (click)="closeMenu()">{{ 'nav.aboutRules' | translate }}</a>
+        <a routerLink="/winners" routerLinkActive="is-active" (click)="closeMenu()">{{ 'nav.winners' | translate }}</a>
+        @if (!isAdmin()) {
+          <a routerLink="/home" routerLinkActive="is-active" (click)="closeMenu()">{{ 'nav.home' | translate }}</a>
+        }
+        @if (isUser()) {
+          <a routerLink="/catalog" routerLinkActive="is-active" (click)="closeMenu()">{{ 'nav.catalog' | translate }}</a>
+        }
+        @if (isAuthenticated() && !isAdmin()) {
+          <a routerLink="/personal-area" routerLinkActive="is-active" [attr.title]="'nav.personalAreaHint' | translate" aria-describedby="personal-area-tooltip" (click)="closeMenu()">{{ 'nav.personalArea' | translate }}</a>
+          <span id="personal-area-tooltip" class="nav-link-description">{{ 'nav.personalAreaHint' | translate }}</span>
+        }
+        @if (isAdmin()) {
+          <a routerLink="/admin" routerLinkActive="is-active" (click)="closeMenu()">{{ 'nav.admin' | translate }}</a>
+        }
+      </div>
+
+      <div class="nav-actions">
+        <div class="language-switch" role="group" [attr.aria-label]="'nav.language' | translate">
+          <button type="button" lang="en" [attr.aria-label]="'nav.english' | translate" [attr.aria-pressed]="language.currentLanguage() === 'en'" (click)="setLanguage('en')" pButton>EN</button>
+          <button type="button" lang="he" [attr.aria-label]="'nav.hebrew' | translate" [attr.aria-pressed]="language.currentLanguage() === 'he'" (click)="setLanguage('he')" pButton>עברית</button>
+        </div>
+        @if (!isAuthenticated()) {
+          <a class="nav-login" routerLink="/login" (click)="closeMenu()">{{ 'nav.login' | translate }}</a>
+        }
+        @if (!isAuthenticated()) {
+          <a class="nav-register" routerLink="/register" (click)="closeMenu()">{{ 'nav.register' | translate }}</a>
+        }
+        @if (isAuthenticated()) {
+          <button class="nav-logout" type="button" (click)="logout()" pButton>{{ 'nav.logout' | translate }}</button>
+        }
+      </div>
+    </div>
+  </nav>
+</header>

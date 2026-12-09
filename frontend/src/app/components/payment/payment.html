@@ -1,0 +1,176 @@
+<main class="purchase-page">
+  <a routerLink="/card">{{ 'payment.back' | translate }}</a>
+  <header class="purchase-header">
+    <p class="eyebrow">{{ 'payment.eyebrow' | translate }}</p>
+    <h1>{{ 'payment.title' | translate }}</h1>
+    <p>{{ 'payment.intro' | translate }}</p>
+  </header>
+
+  @if (loading && !cards.length) {
+    <p class="purchase-state" role="status">{{ 'payment.loading' | translate }}</p>
+  }
+  @if (loading && cards.length) {
+    <p class="purchase-state purchase-refresh" role="status" aria-live="polite">
+      {{ 'payment.refreshing' | translate }}
+    </p>
+  }
+  @if (errorMessage) {
+    <div class="purchase-message purchase-error" role="alert">
+      <span>{{ errorMessage | translate }}</span>
+      @if (errorMessage === 'payment.loadFailed' || errorMessage === 'payment.refreshFailed') {
+        <button
+          type="button"
+          class="secondary-action"
+          (click)="loadUnpaidCards()"
+          [disabled]="loading || paying" pButton>
+          {{ 'payment.retry' | translate }}
+        </button>
+      }
+    </div>
+  }
+  @if (successMessage) {
+    <div class="purchase-message purchase-success" role="status">
+      <span>{{ successMessage | translate }}</span>
+      <a routerLink="/personal-area">{{ 'payment.viewAccount' | translate }}</a>
+    </div>
+  }
+
+  @if (!loading && !cards.length && !errorMessage && !successMessage) {
+    <section class="purchase-empty info-card">
+      <h2>{{ 'payment.emptyTitle' | translate }}</h2>
+      <p>{{ 'payment.empty' | translate }}</p>
+      <a class="primary-link" routerLink="/catalog">{{ 'payment.browse' | translate }}</a>
+    </section>
+  }
+
+  @if (cards.length) {
+    <section class="checkout-card info-card" [attr.aria-busy]="loading || paying">
+      <div class="checkout-card-heading">
+        <h2>{{ 'payment.items' | translate }}</h2>
+        <a routerLink="/card">{{ 'payment.editSelection' | translate }}</a>
+      </div>
+      <ul class="checkout-list">
+        @for (group of checkoutGroups; track group.presentId) {
+          <li>
+        <div>
+          <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
+          <p class="present-category">
+            <span>{{ 'catalog.category' | translate }}:</span>
+            <bdi>{{ group.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+          </p>
+          <p>{{ 'card.cardCount' | translate:{count: group.quantity} }}</p>
+        </div>
+            @if (group.subtotal !== null) {
+              <strong>
+                {{ group.subtotal | localizedCurrency:'ILS' }}
+              </strong>
+            } @else {
+              <span class="unavailable-price">{{ 'payment.priceUnavailable' | translate }}</span>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (canPay) {
+        <div class="checkout-total">
+          <span>{{ 'payment.amountDue' | translate }}</span>
+          <strong>{{ amountDue | localizedCurrency:'ILS' }}</strong>
+        </div>
+      }
+      @if (!canPay) {
+        <p class="payment-warning" role="alert">{{ 'payment.amountUnavailable' | translate }}</p>
+      }
+      @if (!developmentPaymentsEnabled) {
+        <p class="payment-warning" role="note">
+          {{ 'payment.developmentDisabled' | translate }}
+        </p>
+      }
+      @if (developmentPaymentsEnabled) {
+        <p class="payment-note">{{ 'payment.developmentNote' | translate }}</p>
+      }
+      @if (developmentPaymentsEnabled) {
+        <form
+          class="payment-form"
+          [formGroup]="paymentForm"
+          (ngSubmit)="pay()"
+          novalidate>
+      <h3>{{ 'payment.cardDetails' | translate }}</h3>
+      <div class="payment-fields">
+        <div class="payment-field">
+          <label for="cardholder-name">{{ 'payment.cardholderName' | translate }}</label>
+          <input
+            id="cardholder-name"
+            type="text"
+            formControlName="cardholderName"
+            autocomplete="cc-name"
+            maxlength="100"
+            [attr.aria-invalid]="paymentForm.controls.cardholderName.invalid && paymentForm.controls.cardholderName.touched" pInputText>
+          @if (paymentForm.controls.cardholderName.touched && paymentForm.controls.cardholderName.invalid) {
+            <small>
+              {{ 'payment.cardholderNameInvalid' | translate }}
+            </small>
+          }
+        </div>
+
+        <div class="payment-field">
+          <label for="card-number">{{ 'payment.cardNumber' | translate }}</label>
+          <input
+            id="card-number"
+            type="text"
+            inputmode="numeric"
+            autocomplete="cc-number"
+            maxlength="23"
+            formControlName="cardNumber"
+            [attr.aria-invalid]="paymentForm.controls.cardNumber.invalid && paymentForm.controls.cardNumber.touched" pInputText>
+          @if (paymentForm.controls.cardNumber.touched && paymentForm.controls.cardNumber.invalid) {
+            <small>
+              {{ 'payment.cardNumberInvalid' | translate }}
+            </small>
+          }
+        </div>
+
+        <div class="payment-field">
+          <label for="card-expiration">{{ 'payment.expiration' | translate }}</label>
+          <input
+            id="card-expiration"
+            type="month"
+            autocomplete="cc-exp"
+            formControlName="expiration"
+            [attr.aria-invalid]="paymentForm.controls.expiration.invalid && paymentForm.controls.expiration.touched" pInputText>
+          @if (paymentForm.controls.expiration.touched && paymentForm.controls.expiration.invalid) {
+            <small>
+              {{ 'payment.expirationInvalid' | translate }}
+            </small>
+          }
+        </div>
+
+        <div class="payment-field">
+          <label for="card-security-code">{{ 'payment.securityCode' | translate }}</label>
+          <input
+            id="card-security-code"
+            type="password"
+            inputmode="numeric"
+            autocomplete="cc-csc"
+            maxlength="4"
+            formControlName="securityCode"
+            [attr.aria-invalid]="paymentForm.controls.securityCode.invalid && paymentForm.controls.securityCode.touched" pInputText>
+          @if (paymentForm.controls.securityCode.touched && paymentForm.controls.securityCode.invalid) {
+            <small>
+              {{ 'payment.securityCodeInvalid' | translate }}
+            </small>
+          }
+        </div>
+      </div>
+
+      <button
+        class="pay-action"
+        type="submit"
+        [disabled]="loading || paying || !canPay || paymentForm.invalid"
+        [attr.aria-busy]="paying" pButton>
+        {{ paying ? ('payment.processing' | translate) : ('payment.pay' | translate) }}
+      </button>
+        </form>
+      }
+    </section>
+  }
+</main>

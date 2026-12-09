@@ -1,0 +1,169 @@
+<main class="catalog-page">
+  <header class="catalog-header">
+    <p class="eyebrow">{{ 'catalog.eyebrow' | translate }}</p>
+    <h1>{{ 'catalog.title' | translate }}</h1>
+    <p class="intro">{{ 'catalog.intro' | translate }}</p>
+  </header>
+  @if (openLotteryLoading) {
+    <p class="state" role="status">{{ 'lottery.openStatusChecking' | translate }}</p>
+  }
+  @if (openLotteryError) {
+    <div class="state-message state-error" role="alert">
+      <span>{{ 'lottery.openStatusFailed' | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadOpenLottery()" pButton>
+        {{ 'catalog.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (!openLotteryLoading && !openLotteryError && !openLottery?.isOpen) {
+    <p class="state" role="status">{{ 'lottery.noOpenPurchases' | translate }}</p>
+  }
+
+  <form class="filters" (ngSubmit)="applyFilters()" [attr.aria-label]="'catalog.filters' | translate">
+    <div class="catalog-search-field" [attr.aria-busy]="loading">
+      <label for="catalog-search">{{ 'catalog.search' | translate }}</label>
+      <div class="catalog-search-control">
+        <app-search
+          inputId="catalog-search"
+          [placeholder]="'catalog.searchPlaceholder' | translate"
+          [value]="search"
+          (searchChange)="search = $event" />
+        @if (search) {
+          <button type="button" class="secondary-action" [disabled]="loading" (click)="clearSearch()" pButton>
+            {{ 'catalog.clearSearch' | translate }}
+          </button>
+        }
+      </div>
+    </div>
+    <label id="catalog-sort-label">
+      {{ 'catalog.sortBy' | translate }}
+      <p-select inputId="catalog-sort-by" ariaLabelledBy="catalog-sort-label" name="sortBy" [options]="[
+          { label: ('catalog.name' | translate), value: 'name' },
+          { label: ('catalog.price' | translate), value: 'price' }
+        ]" optionLabel="label" optionValue="value" [(ngModel)]="sortBy" />
+    </label>
+    <label id="catalog-direction-label">
+      {{ 'catalog.direction' | translate }}
+      <p-select inputId="catalog-sort-direction" ariaLabelledBy="catalog-direction-label" name="sortDirection"
+        [options]="[
+          { label: ('catalog.ascending' | translate), value: 'asc' },
+          { label: ('catalog.descending' | translate), value: 'desc' }
+        ]" optionLabel="label" optionValue="value" [(ngModel)]="sortDirection" />
+    </label>
+    <div class="filter-actions">
+      <button type="submit" [disabled]="loading" pButton>{{ 'catalog.apply' | translate }}</button>
+      <button type="button" class="secondary-action" [disabled]="loading" (click)="clearFilters()" pButton>
+        {{ 'catalog.clearFilters' | translate }}
+      </button>
+    </div>
+  </form>
+
+  @if (categoryErrorMessage) {
+    <div class="state-message state-warning" role="status">
+      <span>{{ categoryErrorMessage | translate }}</span>
+      <button type="button" class="secondary-action" (click)="retryCategories()" pButton>
+        {{ 'catalog.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (loading && !presents.length) {
+    <p class="state" role="status">{{ 'catalog.loading' | translate }}</p>
+  }
+  @if (loading && presents.length) {
+    <p class="state state-refresh" role="status" aria-live="polite">
+      {{ 'catalog.refreshing' | translate }}
+    </p>
+  }
+  @if (!loading && errorMessage) {
+    <div class="state-message state-error" role="alert">
+      <span>{{ errorMessage | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadPresents()" pButton>
+        {{ 'catalog.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (!loading && !errorMessage && filteredPresents.length === 0) {
+    <p class="state">
+      {{ (hasContentFilters ? 'catalog.noMatches' : 'catalog.noPresents') | translate }}
+    </p>
+  }
+  @if (addCardSuccessMessage) {
+    <p class="state state-success" role="status">{{ addCardSuccessMessage | translate }}</p>
+  }
+
+  @if (filteredPresents.length) {
+    <section class="present-grid"
+      [attr.aria-label]="'catalog.availablePresents' | translate" [attr.aria-busy]="loading">
+      @for (present of filteredPresents; track present.id) {
+        <article class="present-card">
+      <a [routerLink]="['/catalog', present.id]" [queryParams]="catalogQueryParams">
+        <div class="present-card-media">
+          <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name"
+            (error)="imageFallback($event)" />
+        </div>
+        <div class="present-card-body">
+          <!-- <p class="card-label">{{ 'catalog.present' | translate }}</p> -->
+          <div class="present-title-row">
+            <h2><bdi>{{ present.name }}</bdi></h2>
+          </div>
+          <!-- <p><bdi>{{ present.description }}</bdi></p> -->
+          <p class="present-category">
+            <span>{{ 'catalog.category' | translate }}:</span>
+            <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+          </p>
+          <div class="card-footer">
+            <strong>{{ present.price | localizedCurrency }}</strong>
+            <!-- <a [routerLink]="['/catalog', present.id]" [queryParams]="catalogQueryParams">{{ 'catalog.viewDetails' | translate }}</a> -->
+          </div>
+        </div>
+      </a>
+      @if (isAuthenticated()) {
+        <form class="purchase-controls" [attr.aria-busy]="addingPresentId === present.id"
+          (ngSubmit)="addPresentToBasket(present)">
+        <div class="quantity-control">
+          <!-- <label [for]="'catalog-quantity-' + present.id">
+              {{ 'catalog.quantityFor' | translate:{name: present.name} }}
+            </label> -->
+          <div class="number-stepper">
+            <button type="button" [disabled]="!isQuantityValid(present.id) || quantityFor(present.id) === 1"
+              [attr.aria-label]="'catalog.decreaseQuantityFor' | translate:{name: present.name}"
+              (click)="adjustQuantity(present.id, -1)" pButton>-</button>
+            <input [id]="'catalog-quantity-' + present.id" type="number" [name]="'quantity-' + present.id" min="1"
+              [max]="maximumQuantity" step="1" [(ngModel)]="quantities[present.id]" required
+              [attr.aria-label]="'catalog.quantityFor' | translate:{name: present.name}" pInputText />
+            <button type="button"
+              [disabled]="!isQuantityValid(present.id) || quantityFor(present.id) === maximumQuantity"
+              [attr.aria-label]="'catalog.increaseQuantityFor' | translate:{name: present.name}"
+              (click)="adjustQuantity(present.id, 1)" pButton>+</button>
+          </div>
+        </div>
+        @if (!isQuantityValid(present.id)) {
+          <p class="quantity-error">
+            {{ 'card.invalidQuantity' | translate }}
+          </p>
+        }
+        @if (addCardErrorPresentId === present.id && addCardErrorMessage) {
+          <p class="quantity-error" role="alert">
+            {{ addCardErrorMessage | translate }}
+          </p>
+        }
+        <button class="add-to-basket catalog-card-add" type="submit"
+          [disabled]="addingPresentId !== null || !isQuantityValid(present.id) || !canPurchase"
+          [attr.aria-label]="'catalog.addToBasketFor' | translate:{name: present.name}"
+          [attr.aria-busy]="addingPresentId === present.id" pButton>
+          {{ addingPresentId === present.id ? ('catalog.addingToBasket' | translate) : ('catalog.addToBasket' |
+          translate) }}
+        </button>
+        </form>
+      }
+      @if (!isAuthenticated()) {
+        <a class="add-to-basket sign-in-to-add" routerLink="/login"
+          [queryParams]="signInQueryParams(present)">
+          {{ 'catalog.signInToAdd' | translate }}
+        </a>
+      }
+        </article>
+      }
+    </section>
+  }
+</main>

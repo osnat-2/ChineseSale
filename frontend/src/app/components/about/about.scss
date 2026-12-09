@@ -1,0 +1,24 @@
+.about-page {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 5rem;
+}
+
+.about-page header {
+  margin-bottom: 2rem;
+}
+
+.about-page .eyebrow {
+  color: var(--color-highlight);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.about-page section {
+  margin-top: 2rem;
+}
+
+.about-page li + li {
+  margin-top: 0.5rem;
+}

@@ -1,0 +1,111 @@
+@use '../management-shared';
+
+.management-page {
+  max-width: 64rem;
+}
+
+.management-header {
+  gap: 1rem;
+}
+
+.present-selector,
+.lottery-selector,
+.form-field {
+  display: grid;
+  gap: 0.45rem;
+  max-width: 32rem;
+  font-weight: 700;
+}
+
+.present-selector select,
+.form-field input {
+  min-height: 2.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.lottery-selector .p-select {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+:host ::ng-deep .lottery-selector .p-select-label {
+  padding: 0.6rem 0.7rem;
+}
+
+.winner-result {
+  padding: 1rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.lottery-controls,
+.present-list,
+.winner-result {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.lottery-controls {
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.lottery-controls h2,
+.winner-result h2 {
+  margin: 0;
+}
+
+.lottery-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.lottery-status p {
+  margin: 0;
+}
+
+.present-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.present-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.winner-result table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.winner-result th,
+.winner-result td {
+  padding: 0.65rem;
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.management-table-scroll { max-width: 100%; overflow-x: auto; }
+.present-category { display: flex; gap: .35rem; margin-block: .2rem 0; color: var(--color-text-muted); }
+.present-category > span:first-child { font-weight: 650; }
+.winner-category { display: block; color: var(--color-text-muted); font-size: .85rem; }

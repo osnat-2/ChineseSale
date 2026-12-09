@@ -1,0 +1,142 @@
+<section class="management-page">
+  <header class="management-header">
+    <div>
+      <a routerLink="/admin" class="management-back-link">
+        <span class="management-back-arrow" aria-hidden="true">←</span>
+        {{ 'management.backToMenu' | translate }}
+      </a>
+      <p class="eyebrow">{{ 'management.roleEyebrow' | translate }}</p>
+      <h1>{{ 'management.roleTitle' | translate }}</h1>
+    </div>
+    <button type="button" class="primary-action" (click)="openAddForm()" pButton>
+      {{ 'management.addRole' | translate }}
+    </button>
+  </header>
+
+  @if (actionError && !formOpen && deleteConfirmationId === null) {
+    <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+  }
+  @if (actionSuccess) {
+    <p class="state-message success" role="status">{{ actionSuccess | translate }}</p>
+  }
+  @if (loadError) {
+    <p class="state-message error" role="alert">{{ loadError | translate }}</p>
+  }
+
+  @if (formOpen) {
+    <app-management-dialog
+      [titleKey]="editingId === null ? 'forms.addRole' : 'forms.editRole'"
+      titleId="role-form-title"
+      [busy]="saving"
+      (dismiss)="closeForm()">
+      <form #roleForm="ngForm" class="management-form" (ngSubmit)="saveRole(roleForm)">
+        @if (actionError) {
+          <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+        }
+        <label>
+          {{ 'management.name' | translate }}
+          <input name="name" [(ngModel)]="formValue.name" required pattern=".*\S.*" cdkFocusInitial pInputText>
+        </label>
+        <label>
+          {{ 'management.description' | translate }}
+          <textarea name="description" [(ngModel)]="formValue.description" required pattern=".*\S.*" rows="3" pTextarea></textarea>
+        </label>
+        @if (editingId !== null) {
+          <label class="checkbox-label">
+            <p-checkbox inputId="role-active" name="isActive" [(ngModel)]="formValue.isActive" [binary]="true" />
+            <span>{{ 'management.active' | translate }}</span>
+          </label>
+        }
+        <div class="form-actions">
+          <button type="submit" class="primary-action" [disabled]="roleForm.invalid || saving" pButton>
+            {{ (saving ? 'management.saving' : 'management.save') | translate }}
+          </button>
+          <button type="button" class="secondary-action" [disabled]="saving" (click)="closeForm()" pButton>
+            {{ 'management.cancel' | translate }}
+          </button>
+        </div>
+      </form>
+    </app-management-dialog>
+  }
+
+  @if (loading) {
+    <p class="state-message">{{ 'management.loading' | translate }}</p>
+  }
+  @if (!loading && !loadError && roles.length === 0) {
+    <p class="empty-state">
+      {{ 'management.roleEmpty' | translate }}
+    </p>
+  }
+
+  @if (!loading && roles.length > 0) {
+    <div class="management-search">
+      <label for="role-search">{{ 'management.searchRecords' | translate }}</label>
+      <div class="management-search-controls">
+        <app-search inputId="role-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm" (searchChange)="searchTerm = $event" />
+        @if (searchTerm) {
+          <button type="button" class="secondary-action" (click)="clearSearch()" pButton>
+            {{ 'management.clearSearch' | translate }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+  @if (!loading && !loadError && roles.length > 0 && !filteredRoles.length) {
+    <p class="empty-state">
+      {{ 'management.noSearchResults' | translate }}
+    </p>
+  }
+
+  @if (!loading && filteredRoles.length > 0) {
+    <div class="management-cards">
+      @for (role of filteredRoles; track role.id) {
+        <article class="management-card">
+      <div class="card-heading">
+        <h2>{{ role.name }}</h2>
+        <p-tag
+          [styleClass]="role.isActive ? 'status' : 'status inactive'"
+          [severity]="role.isActive ? 'success' : 'warn'"
+          [value]="(role.isActive ? 'management.active' : 'management.inactive') | translate" />
+      </div>
+      <p>{{ role.description }}</p>
+          @if (isBuiltIn(role)) {
+            <p class="protected-note">{{ 'management.builtInRole' | translate }}</p>
+          }
+          @if (!isBuiltIn(role)) {
+            <div class="card-actions">
+              <button type="button" class="secondary-action" (click)="openEditForm(role)" pButton>
+                {{ 'management.update' | translate }}
+              </button>
+              <button type="button" class="danger-action" (click)="requestDelete(role.id)" pButton>
+                {{ 'management.delete' | translate }}
+              </button>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+
+  @if (deleteConfirmationId; as roleId) {
+    <app-management-dialog
+      [role]="'alertdialog'"
+      titleKey="management.deleteRoleTitle"
+      titleId="delete-role-title"
+      descriptionId="delete-role-description"
+      [busy]="saving"
+      (dismiss)="cancelDelete()">
+      <p id="delete-role-description">{{ 'management.confirmDeleteRole' | translate }}</p>
+      @if (actionError) {
+        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      }
+      <div class="form-actions">
+        <button type="button" class="danger-action" [disabled]="saving" (click)="deleteRole(roleId)" pButton>
+          {{ (saving ? 'management.saving' : 'management.confirm') | translate }}
+        </button>
+        <button type="button" class="secondary-action" [disabled]="saving" (click)="cancelDelete()" pButton>
+          {{ 'management.cancel' | translate }}
+        </button>
+      </div>
+    </app-management-dialog>
+  }
+</section>

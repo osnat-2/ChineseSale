@@ -1,0 +1,82 @@
+<div class="auth-container">
+  <div class="auth-card">
+    <h1 class="auth-title">{{ 'auth.loginTitle' | translate }}</h1>
+
+    <!-- Error Message -->
+    @if (errorMessage) {
+      <div class="alert alert-error" role="alert">
+        <span class="alert-icon">⚠</span>
+        <p class="alert-text">{{ errorMessage | translate:errorMessageParams }}</p>
+      </div>
+    }
+
+    <!-- Login Form -->
+    <form [formGroup]="loginForm" (ngSubmit)="login()" class="auth-form" [attr.aria-busy]="isLoading">
+      <!-- Email Field -->
+      <div class="form-group">
+        <label for="email" class="form-label">{{ 'auth.email' | translate }}</label>
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          class="form-input"
+          [placeholder]="'auth.emailPlaceholder' | translate"
+          [disabled]="isLoading"
+          [attr.aria-invalid]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched ? 'true' : null"
+          [attr.aria-describedby]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched ? 'login-email-error' : null" pInputText
+        />
+        @if (loginForm.get('email')?.invalid && loginForm.get('email')?.touched) {
+          <div id="login-email-error" class="error-message">
+            @if (loginForm.get('email')?.hasError('required')) {
+              <span>{{ 'auth.emailRequired' | translate }}</span>
+            }
+            @if (loginForm.get('email')?.hasError('email')) {
+              <span>{{ 'auth.emailInvalid' | translate }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Password Field -->
+      <div class="form-group">
+        <label for="password" class="form-label">{{ 'auth.password' | translate }}</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          class="form-input"
+          [placeholder]="'auth.passwordPlaceholder' | translate"
+          [disabled]="isLoading"
+          [attr.aria-invalid]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched ? 'true' : null"
+          [attr.aria-describedby]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched ? 'login-password-error' : null" pInputText
+        />
+        @if (loginForm.get('password')?.invalid && loginForm.get('password')?.touched) {
+          <div id="login-password-error" class="error-message">
+            @if (loginForm.get('password')?.hasError('required')) {
+              <span>{{ 'auth.passwordRequired' | translate }}</span>
+            }
+            @if (loginForm.get('password')?.hasError('minlength')) {
+              <span>{{ 'auth.passwordMin' | translate }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Submit Button -->
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="loginForm.invalid || isLoading" pButton>
+        {{ isLoading ? ('auth.loggingIn' | translate) : ('auth.loginTitle' | translate) }}
+      </button>
+    </form>
+
+    <!-- Register Link -->
+    <div class="auth-footer">
+      <p class="footer-text">
+        {{ 'auth.noAccount' | translate }}
+        <a routerLink="/register" [queryParams]="returnUrl ? { returnUrl: returnUrl } : null" class="auth-link">{{ 'auth.registerLink' | translate }}</a>
+      </p>
+    </div>
+  </div>
+</div>

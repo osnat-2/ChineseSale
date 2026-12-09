@@ -1,0 +1,29 @@
+<main class="about-page">
+  <header>
+    <p class="eyebrow">{{ 'about.eyebrow' | translate }}</p>
+    <h1>{{ 'about.title' | translate }}</h1>
+    <p>{{ 'about.intro' | translate }}</p>
+    <a routerLink="/catalog">{{ 'about.browseCatalog' | translate }}</a>
+  </header>
+
+  <section aria-labelledby="about-how-it-works">
+    <h2 id="about-how-it-works">{{ 'about.howItWorksTitle' | translate }}</h2>
+    <ol>
+      <li>{{ 'about.browseGifts' | translate }}</li>
+      <li>{{ 'about.chooseTickets' | translate }}</li>
+      <li>{{ 'about.payForTickets' | translate }}</li>
+      <li>{{ 'about.drawWinners' | translate }}</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="about-raffle-rules">
+    <h2 id="about-raffle-rules">{{ 'about.raffleRulesTitle' | translate }}</h2>
+    <ul>
+      <li>{{ 'about.paidTicketsOnly' | translate }}</li>
+      <li>{{ 'about.winnersPerGift' | translate }}</li>
+      <li>{{ 'about.oneDrawPerGift' | translate }}</li>
+      <li>{{ 'about.oneLotteryPerYear' | translate }}</li>
+      <li>{{ 'about.drawCompletion' | translate }}</li>
+    </ul>
+  </section>
+</main>

@@ -1,0 +1,122 @@
+import { definePreset } from '@primeuix/themes';
+import Aura from '@primeuix/themes/aura';
+
+export const ChineseSalePreset = definePreset(Aura, {
+  primitive: {
+    teal: {
+      50: '#eef7f5',
+      100: '#dcece8',
+      200: '#c4ded8',
+      300: '#a0d0c7',
+      400: '#82b8b0',
+      500: '#649f97',
+      600: '#4e827a',
+      700: '#3c6760',
+      800: '#2a4b46',
+      900: '#1a302d',
+      950: '#0b1514',
+    },
+    borderRadius: {
+      sm: '0.625rem',
+      md: '1rem',
+      lg: '1.375rem',
+    },
+  },
+  semantic: {
+    primary: {
+      50: '{teal.50}',
+      100: '{teal.100}',
+      200: '{teal.200}',
+      300: '{teal.300}',
+      400: '{teal.400}',
+      500: '{teal.500}',
+      600: '{teal.600}',
+      700: '{teal.700}',
+      800: '{teal.800}',
+      900: '{teal.900}',
+      950: '{teal.950}',
+    },
+    focusRing: {
+      width: '3px',
+      style: 'solid',
+      color: '#a0d0c7',
+      offset: '3px',
+      shadow: 'none',
+    },
+    colorScheme: {
+      dark: {
+        surface: {
+          0: '#0b0d10',
+          50: '#12161b',
+          100: '#191f26',
+          200: '#202832',
+          300: '#303a44',
+          400: '#56616d',
+          500: '#7c8792',
+          600: '#a7b0ba',
+          700: '#c1c8ce',
+          800: '#d8dde1',
+          900: '#f1f3f5',
+          950: '#ffffff',
+        },
+        primary: {
+          color: '{primary.400}',
+          contrastColor: '#0b1514',
+          hoverColor: '{primary.300}',
+          activeColor: '{primary.500}',
+        },
+        highlight: {
+          background: '#202832',
+          focusBackground: '#303a44',
+          color: '#f1f3f5',
+          focusColor: '#f1f3f5',
+        },
+        formField: {
+          background: '#12161b',
+          disabledBackground: '#191f26',
+          filledBackground: '#12161b',
+          filledHoverBackground: '#191f26',
+          filledFocusBackground: '#12161b',
+          borderColor: '#303a44',
+          hoverBorderColor: '#82b8b0',
+          focusBorderColor: '#82b8b0',
+          invalidBorderColor: '#ff9b9f',
+          color: '#f1f3f5',
+          disabledColor: '#a7b0ba',
+          placeholderColor: '#a7b0ba',
+          shadow: 'none',
+        },
+        text: {
+          color: '#f1f3f5',
+          hoverColor: '#ffffff',
+          mutedColor: '#a7b0ba',
+          hoverMutedColor: '#f1f3f5',
+        },
+        content: {
+          background: '#12161b',
+          hoverBackground: '#202832',
+          borderColor: '#303a44',
+          color: '#f1f3f5',
+          hoverColor: '#f1f3f5',
+        },
+        overlay: {
+          select: {
+            background: '#191f26',
+            borderColor: '#303a44',
+            color: '#f1f3f5',
+          },
+          popover: {
+            background: '#191f26',
+            borderColor: '#303a44',
+            color: '#f1f3f5',
+          },
+          modal: {
+            background: '#12161b',
+            borderColor: '#303a44',
+            color: '#f1f3f5',
+          },
+        },
+      },
+    },
+  },
+});
