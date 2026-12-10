@@ -24,7 +24,16 @@ import { UserProfile, UserService } from '../../services/userService/user-servic
 import { PrimeUiModule } from '../../prime-ui.module';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
-import { notBlank, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
+import {
+  EMAIL_MAX_LENGTH,
+  EMAIL_PATTERN,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PHONE_MAX_LENGTH,
+  PHONE_MIN_LENGTH,
+  PHONE_PATTERN,
+  notBlank,
+} from '../../validation/validators';
 import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
 import { FormFieldError } from '../form-field-error/form-field-error';
 import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
@@ -63,11 +72,17 @@ export class PersonalArea implements OnInit {
   readonly profileForm: FormGroup<ProfileFormControls> = this.formBuilder.group({
     name: ['', [
       Validators.required,
-      Validators.minLength(2),
-      Validators.maxLength(100),
+      Validators.minLength(PERSON_NAME_MIN_LENGTH),
+      Validators.maxLength(PERSON_NAME_MAX_LENGTH),
       notBlank,
     ]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
+    email: ['', [
+      Validators.required,
+      Validators.email,
+      Validators.pattern(EMAIL_PATTERN),
+      Validators.maxLength(EMAIL_MAX_LENGTH),
+      notBlank,
+    ]],
     phone: ['', [
       Validators.required,
       Validators.minLength(PHONE_MIN_LENGTH),
@@ -85,7 +100,9 @@ export class PersonalArea implements OnInit {
     email: {
       required: 'personal.invalidEmail',
       email: 'personal.invalidEmail',
+      pattern: 'personal.invalidEmail',
       maxlength: 'personal.invalidEmail',
+      notBlank: 'validation.notBlank',
     },
     phone: {
       required: 'personal.invalidPhone',

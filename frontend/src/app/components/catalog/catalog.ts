@@ -16,7 +16,7 @@ import { CardService } from '../../services/cardService/card-service';
 import { PresentQuery, PresentService } from '../../services/presentService/present-service';
 import { LocalizedCurrencyPipe } from '../../i18n/localized-currency.pipe';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { hasApiResponseMessage, readHttpErrorCode } from '../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorCode, readHttpErrorMessage } from '../../models/api-message';
 import { PresentImageUrlPipe } from '../../services/presentService/present-image-url.pipe';
 import { PrimeUiModule } from '../../prime-ui.module';
 import { SelectModule } from 'primeng/select';
@@ -24,7 +24,13 @@ import { Search } from '../search/search';
 import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { OpenLotteryModel } from '../../models/lottery';
 import { FormFieldError } from '../form-field-error/form-field-error';
-import { integerValidator } from '../../validation/validators';
+import {
+  CARD_QUANTITY_MAX,
+  CARD_QUANTITY_MIN,
+  INT32_MAX,
+  POSITIVE_ID_MIN,
+  integerValidator,
+} from '../../validation/validators';
 import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
 
 interface CatalogFilterFormValues {
@@ -37,6 +43,8 @@ type CatalogFilterFormControls = {
 };
 
 interface CatalogQuantityFormValues {
+  // The selected record ID is part of CardDto too, so validate its server range before posting.
+  presentId: number | null;
   quantity: number | null;
 }
 
@@ -82,7 +90,7 @@ export class Catalog {
   readonly openLottery = signal<OpenLotteryModel | null>(null);
   readonly openLotteryLoading = signal(true);
   readonly openLotteryError = signal(false);
-  readonly maximumQuantity = 100;
+  readonly maximumQuantity = CARD_QUANTITY_MAX;
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly presentService = inject(PresentService);
@@ -143,7 +151,7 @@ export class Catalog {
           this.presents.set(result.data ?? []);
           for (const present of this.presents()) {
             if (!this.quantityForms.has(present.id)) {
-              this.quantityForms.set(present.id, this.createQuantityForm());
+              this.quantityForms.set(present.id, this.createQuantityForm(present.id));
             }
           }
           this.loadedSearch.set(this.search().trim());
@@ -217,11 +225,15 @@ export class Catalog {
   }
 
   addPresentToBasket(present: presentModel): void {
-    const quantity = this.quantityFor(present.id);
+    const form = this.quantityFormFor(present.id);
+    const presentId = form.controls.presentId.value;
+    const quantity = form.controls.quantity.value;
     if (
       !this.isAuthenticated() ||
       !this.canPurchase() ||
       this.addingPresentId() !== null ||
+      !form.controls.presentId.valid ||
+      presentId !== present.id ||
       !this.isValidQuantity(quantity)
     ) {
       return;
@@ -232,7 +244,7 @@ export class Catalog {
     this.addCardErrorMessage.set('');
     this.addCardErrorPresentId.set(null);
 
-    this.cardService.addCard({ presentId: present.id, quantity })
+    this.cardService.addCard({ presentId, quantity })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
       next: (response) => {
@@ -242,7 +254,7 @@ export class Catalog {
       error: (error: unknown) => {
         this.addCardErrorMessage.set(readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
           ? 'lottery.noOpenPurchases'
-          : 'card.addFailed');
+          : readHttpErrorMessage(error) ?? 'card.addFailed');
         this.addCardErrorPresentId.set(present.id);
         this.addingPresentId.set(null);
       }
@@ -257,7 +269,7 @@ export class Catalog {
   quantityFormFor(presentId: number): FormGroup<CatalogQuantityFormControls> {
     let form = this.quantityForms.get(presentId);
     if (!form) {
-      form = this.createQuantityForm();
+      form = this.createQuantityForm(presentId);
       this.quantityForms.set(presentId, form);
     }
     return form;
@@ -282,12 +294,20 @@ export class Catalog {
     return control.valid && this.isValidQuantity(control.value);
   }
 
-  private createQuantityForm(): FormGroup<CatalogQuantityFormControls> {
+  private createQuantityForm(presentId: number): FormGroup<CatalogQuantityFormControls> {
     const form = this.formBuilder.group({
+      presentId: new FormControl<number | null>(presentId, {
+        validators: [
+          Validators.required,
+          Validators.min(POSITIVE_ID_MIN),
+          Validators.max(INT32_MAX),
+          integerValidator,
+        ],
+      }),
       quantity: new FormControl<number | null>(1, {
         validators: [
           Validators.required,
-          Validators.min(1),
+          Validators.min(CARD_QUANTITY_MIN),
           Validators.max(this.maximumQuantity),
           integerValidator,
         ],
@@ -302,7 +322,7 @@ export class Catalog {
   private isValidQuantity(quantity: number | null): quantity is number {
     return typeof quantity === 'number' &&
       Number.isInteger(quantity) &&
-      quantity >= 1 &&
+      quantity >= CARD_QUANTITY_MIN &&
       quantity <= this.maximumQuantity;
   }
 

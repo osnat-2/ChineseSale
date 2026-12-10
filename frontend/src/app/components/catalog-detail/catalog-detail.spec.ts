@@ -168,7 +168,7 @@ describe('CatalogDetail', () => {
     expect(image.getAttribute('src')).toBe('assets/present-placeholder.svg');
   });
 
-  it('shows a translated fallback when adding from a present detail fails', () => {
+  it('shows the server error message when adding from a present detail fails', () => {
     isAuthenticated.set(true);
     cardService.addCard.and.returnValue(
       throwError(() => new HttpErrorResponse({ error: 'This present is no longer available.' }))
@@ -178,9 +178,8 @@ describe('CatalogDetail', () => {
     (fixture.nativeElement.querySelector('.detail-purchase > button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'The card could not be added. Please try again.'
-    );
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('This present is no longer available.');
   });
 
   it('disables the detail action while the add request is pending', () => {
@@ -203,7 +202,9 @@ describe('CatalogDetail', () => {
   });
 
   function showPresent(): void {
-    component.present.set(createPresent());
+    const present = createPresent();
+    component.present.set(present);
+    component.quantityForm.controls.presentId.setValue(present.id);
     component.loading.set(false);
     component.errorMessage.set('');
     fixture.detectChanges();

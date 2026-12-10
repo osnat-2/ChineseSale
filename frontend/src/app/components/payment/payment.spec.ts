@@ -146,7 +146,7 @@ describe('Payment', () => {
     expect(cardService.processDevelopmentPayment).not.toHaveBeenCalled();
   });
 
-  it('moves input length rules into the form and reveals translated errors after submit', () => {
+  it('rejects card numbers outside the server digit range and reveals the field error', () => {
     component.cards.set([makeCard(1, 25)]);
     component.paymentForm.setValue({
       cardholderName: '',
@@ -160,11 +160,22 @@ describe('Payment', () => {
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
 
-    expect(component.paymentForm.controls.cardNumber.hasError('maxlength')).toBeTrue();
+    expect(component.paymentForm.controls.cardNumber.hasError('cardNumber')).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain(
       'Enter a valid card number.'
     );
     expect(cardService.processDevelopmentPayment).not.toHaveBeenCalled();
+  });
+
+  it('accepts a Luhn-valid 13-digit number at the server minimum', () => {
+    component.paymentForm.setValue({
+      cardholderName: 'Test Customer',
+      cardNumber: '4222222222222',
+      expiration: `${new Date().getUTCFullYear() + 1}-12`,
+      securityCode: '123',
+    });
+
+    expect(component.paymentForm.controls.cardNumber.valid).toBeTrue();
   });
 
   it('clears card details and reports a backend validation failure', () => {
@@ -181,6 +192,26 @@ describe('Payment', () => {
     expect(component.paymentForm.getRawValue().cardNumber).toBe('');
     expect(component.paymentForm.getRawValue().securityCode).toBe('');
     expect(fixture.nativeElement.querySelector('.purchase-error[role="alert"]')).toBeTruthy();
+  });
+
+  it('shows field details from a server validation response in the checkout alert', () => {
+    component.cards.set([makeCard(1, 25)]);
+    fillValidPaymentDetails(component);
+    cardService.processDevelopmentPayment.and.returnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 400,
+        error: {
+          title: 'Validation failed.',
+          errors: { SecurityCode: ['The security code is invalid.'] },
+        },
+      }))
+    );
+
+    component.pay();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.purchase-error[role="alert"]')?.textContent)
+      .toContain('SecurityCode: The security code is invalid.');
   });
 
   it('does not show an unverified subtotal when a card has no valid frozen price', () => {

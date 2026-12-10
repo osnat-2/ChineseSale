@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { roleModel } from '../../../models/role';
 import { RoleInput, RoleService } from '../../../services/roleService/role-service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
-import { hasApiResponseMessage } from '../../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorMessage } from '../../../models/api-message';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { PrimeUiModule } from '../../../prime-ui.module';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -139,8 +139,8 @@ export class RoleManagement {
         this.closeForm();
         this.loadRoles();
       },
-      error: () => {
-        this.actionError.set('management.saveFailed');
+      error: (error: unknown) => {
+        this.actionError.set(readHttpErrorMessage(error) ?? 'management.saveFailed');
         this.saving.set(false);
       },
     });

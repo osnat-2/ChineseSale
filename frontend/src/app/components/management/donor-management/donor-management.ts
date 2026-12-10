@@ -1,24 +1,47 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { donorModel } from '../../../models/donor';
 import { presentModel } from '../../../models/present';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { LocalizedCurrencyPipe } from '../../../i18n/localized-currency.pipe';
 import { CreateDonorRequest, DonorService, UpdateDonorRequest } from '../../../services/donorService/donor-service';
-import { hasApiResponseMessage } from '../../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorMessage } from '../../../models/api-message';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { PrimeUiModule } from '../../../prime-ui.module';
 import { TagModule } from 'primeng/tag';
 import { PresentService } from '../../../services/presentService/present-service';
 import { PresentImageUrlPipe } from '../../../services/presentService/present-image-url.pipe';
 import { Search } from '../../search/search';
-import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../../validation/validators';
+import {
+  EMAIL_MAX_LENGTH,
+  EMAIL_PATTERN,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PHONE_MAX_LENGTH,
+  PHONE_MIN_LENGTH,
+  PHONE_PATTERN,
+  notBlank,
+} from '../../../validation/validators';
+import { FormFieldError } from '../../form-field-error/form-field-error';
+
+type DonorFormControls = {
+  [Key in keyof CreateDonorRequest]: FormControl<CreateDonorRequest[Key]>;
+};
 
 @Component({
   selector: 'app-donor-management',
   imports: [
-    FormsModule,
+    ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
     LocalizedCurrencyPipe,
@@ -27,18 +50,73 @@ import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN 
     PrimeUiModule,
     TagModule,
     Search,
+    FormFieldError,
   ],
   templateUrl: './donor-management.html',
   styleUrl: './donor-management.scss',
 })
 export class DonorManagement implements OnInit {
-  readonly passwordMinLength = PASSWORD_MIN_LENGTH;
-  readonly phoneMinLength = PHONE_MIN_LENGTH;
-  readonly phoneMaxLength = PHONE_MAX_LENGTH;
-  readonly phonePattern = PHONE_PATTERN;
-
   private readonly presentService = inject(PresentService);
   private readonly donorService = inject(DonorService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  // The same typed controls serve create and update; the password is disabled and omitted for updates.
+  readonly donorForm: FormGroup<DonorFormControls> = this.formBuilder.group({
+    name: ['', [
+      Validators.required,
+      Validators.minLength(PERSON_NAME_MIN_LENGTH),
+      Validators.maxLength(PERSON_NAME_MAX_LENGTH),
+      notBlank,
+    ]],
+    phone: ['', [
+      Validators.required,
+      Validators.minLength(PHONE_MIN_LENGTH),
+      Validators.maxLength(PHONE_MAX_LENGTH),
+      Validators.pattern(PHONE_PATTERN),
+      notBlank,
+    ]],
+    email: ['', [
+      Validators.required,
+      Validators.email,
+      Validators.pattern(EMAIL_PATTERN),
+      Validators.maxLength(EMAIL_MAX_LENGTH),
+      notBlank,
+    ]],
+    password: ['', [
+      Validators.required,
+      Validators.minLength(PASSWORD_MIN_LENGTH),
+      Validators.maxLength(PASSWORD_MAX_LENGTH),
+      notBlank,
+    ]],
+  });
+  readonly fieldErrorMessages = {
+    name: {
+      required: 'validation.required',
+      minlength: 'validation.tooShort',
+      maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
+    },
+    phone: {
+      required: 'auth.phoneRequired',
+      minlength: 'auth.phoneMin',
+      maxlength: 'validation.tooLong',
+      pattern: 'auth.phoneMin',
+      notBlank: 'validation.notBlank',
+    },
+    email: {
+      required: 'auth.emailRequired',
+      email: 'auth.emailInvalid',
+      pattern: 'auth.emailInvalid',
+      maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
+    },
+    password: {
+      required: 'auth.passwordRequired',
+      minlength: 'auth.passwordMinLength',
+      maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
+    },
+  };
   readonly presents = signal<presentModel[]>([]);
   readonly presentsByDonor = computed(() => {
     const grouped = new Map<number, presentModel[]>();
@@ -61,8 +139,6 @@ export class DonorManagement implements OnInit {
   loadError = '';
   actionError = '';
   actionSuccess = '';
-  formValue: CreateDonorRequest = this.emptyForm();
-
   get filteredDonors(): donorModel[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();
     if (!query) return this.donors;
@@ -92,19 +168,21 @@ export class DonorManagement implements OnInit {
 
   openAddForm(): void {
     this.editingDonorId = null;
-    this.formValue = this.emptyForm();
+    this.donorForm.enable({ emitEvent: false });
+    this.donorForm.reset(this.emptyForm());
     this.resetActionMessages();
     this.formOpen = true;
   }
 
   openEditForm(donor: donorModel): void {
     this.editingDonorId = donor.id;
-    this.formValue = {
+    this.donorForm.reset({
       name: donor.name,
       phone: donor.phone,
       email: donor.email,
       password: '',
-    };
+    });
+    this.donorForm.controls.password.disable({ emitEvent: false });
     this.resetActionMessages();
     this.formOpen = true;
   }
@@ -117,8 +195,9 @@ export class DonorManagement implements OnInit {
     this.editingDonorId = null;
   }
 
-  saveDonor(form: Pick<NgForm, 'invalid'>): void {
-    if (form.invalid || this.saving) {
+  saveDonor(): void {
+    this.donorForm.markAllAsTouched();
+    if (this.donorForm.invalid || this.saving) {
       return;
     }
 
@@ -126,11 +205,12 @@ export class DonorManagement implements OnInit {
     this.actionError = '';
     this.actionSuccess = '';
 
+    const formValue = this.donorForm.getRawValue();
     const write = this.editingDonorId === null
-      ? this.donorService.addDonor(this.formValue)
+      ? this.donorService.addDonor(formValue)
       : this.donorService.updateDonor(this.editingDonorId, this.updatePayload());
 
-    write.subscribe({
+    write.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
           this.actionError = 'management.saveFailed';
@@ -145,8 +225,8 @@ export class DonorManagement implements OnInit {
         this.loadDonors();
         this.actionSuccess = '';
       },
-      error: () => {
-        this.actionError = 'management.saveFailed';
+      error: (error: unknown) => {
+        this.actionError = readHttpErrorMessage(error) ?? 'management.saveFailed';
         this.saving = false;
       },
     });
@@ -172,7 +252,7 @@ export class DonorManagement implements OnInit {
 
     this.saving = true;
     this.actionError = '';
-    this.donorService.deleteDonor(donorId).subscribe({
+    this.donorService.deleteDonor(donorId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
           this.actionError = 'management.deleteFailed';
@@ -195,7 +275,7 @@ export class DonorManagement implements OnInit {
   loadDonors(): void {
     this.loading = true;
     this.loadError = '';
-    this.donorService.getAllDonors().subscribe({
+    this.donorService.getAllDonors().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
           this.loadError = this.donors.length ? 'management.refreshFailed' : 'management.loadFailed';
@@ -212,7 +292,9 @@ export class DonorManagement implements OnInit {
   }
 
   private loadPresents(): void {
-    this.presentService.getAllPresents({ onlyActive: false }).subscribe({
+    this.presentService.getAllPresents({ onlyActive: false })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (response) => {
         if (!response.success) {
           this.presentsLoadError = 'management.donorPresentsLoadFailed';
@@ -234,7 +316,7 @@ export class DonorManagement implements OnInit {
   }
 
   private updatePayload(): UpdateDonorRequest {
-    const { name, phone, email } = this.formValue;
+    const { name, phone, email } = this.donorForm.getRawValue();
     return { name, phone, email };
   }
 

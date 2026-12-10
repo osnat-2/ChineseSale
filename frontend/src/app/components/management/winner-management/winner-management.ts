@@ -25,6 +25,11 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
+import {
+  DATE_ONLY_DEFAULT,
+  DATE_ONLY_YEAR_MAX,
+  DATE_ONLY_YEAR_MIN,
+} from '../../../validation/validators';
 
 interface LotterySelectorValues {
   lotteryId: number | null;
@@ -47,6 +52,14 @@ function validLotteryDate(control: AbstractControl<string>): ValidationErrors | 
   const value = control.value;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) {
+    return { date: true };
+  }
+  const year = Number(match[1]);
+  if (
+    year < DATE_ONLY_YEAR_MIN ||
+    year > DATE_ONLY_YEAR_MAX ||
+    value === DATE_ONLY_DEFAULT
+  ) {
     return { date: true };
   }
   const date = new Date(`${value}T00:00:00.000Z`);

@@ -1154,3 +1154,38 @@ Validation:
 - Full Angular test suite: 272 passed, 0 failed.
 - Production Angular build passed. Existing budget warnings remain for the initial bundle (788.60 kB vs 500 kB) and Catalog/Personal Area component styles.
 - `git diff --check` passed.
+
+## DTO-to-Form Validation Alignment (2026-12-11)
+
+**Status:** Implemented after explicit approval and validated.
+
+- Compared active request DTOs with their Angular forms, including the shared `Validator` rules and server validation responses. Added shared client constants for field limits, IDs, numeric ranges, patterns, card details, and date bounds.
+- Corrected form/server mismatches such as login’s unsupported eight-character minimum, password maximums, the 13-digit card-number minimum, and default lottery-date rejection. Migrated the donor editor from template-driven inputs to a typed reactive form.
+- ASP.NET Core validation-problem field messages now appear as a readable, field-labeled message in the relevant form alerts. No backend code, API contract, models, or persistence changed.
+- Missing server rules to track: `RoleDto.Name` and `RoleDto.Description` have required/nonblank checks but no maximum string length.
+
+### Exact changed files
+
+- `frontend/src/app/validation/validators.ts`
+- `frontend/src/app/models/api-message.ts`, `frontend/src/app/models/api-message.spec.ts`
+- `frontend/src/app/i18n/translations.ts`
+- `frontend/src/app/components/catalog/catalog.ts`, `catalog.spec.ts`
+- `frontend/src/app/components/catalog-detail/catalog-detail.ts`, `catalog-detail.spec.ts`
+- `frontend/src/app/components/login/login.ts`, `login.spec.ts`
+- `frontend/src/app/components/register/register.ts`, `register.spec.ts`
+- `frontend/src/app/components/personal-area/personal-area.ts`
+- `frontend/src/app/components/payment/payment.ts`, `payment.spec.ts`
+- `frontend/src/app/components/management/category-management/category-management.ts`
+- `frontend/src/app/components/management/donor-management/donor-management.ts`, `donor-management.html`, `donor-management.spec.ts`
+- `frontend/src/app/components/management/present-management/present-management.ts`, `present-management.html`
+- `frontend/src/app/components/management/purchases-management/purchases-management.ts`
+- `frontend/src/app/components/management/role-management/role-management.ts`
+- `frontend/src/app/components/management/user-management/user-management.ts`
+- `frontend/src/app/components/management/winner-management/winner-management.ts`, `winner-management.spec.ts`
+- `plan.md`
+
+### Validation
+
+- `npm run build`: passed; existing initial-bundle and Catalog/Personal Area style budget warnings remain.
+- `npm test -- --watch=false`: 279 passed, 0 failed.
+- `git diff --check`: passed.

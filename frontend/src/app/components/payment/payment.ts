@@ -18,9 +18,25 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { LocalizedCurrencyPipe } from '../../i18n/localized-currency.pipe';
 import { environment } from '../../../environments/environment';
-import { hasApiResponseMessage, readHttpErrorCode } from '../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorCode, readHttpErrorMessage } from '../../models/api-message';
 import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
 import { FormFieldError } from '../form-field-error/form-field-error';
+import {
+  CARD_NUMBER_MAX_DIGITS,
+  CARD_NUMBER_MIN_DIGITS,
+  CARD_NUMBER_PATTERN,
+  CARDHOLDER_NAME_MAX_LENGTH,
+  CARDHOLDER_NAME_MIN_LENGTH,
+  DEVELOPMENT_PAYMENT_AMOUNT_MAX,
+  DEVELOPMENT_PAYMENT_AMOUNT_MIN,
+  EXPIRATION_MONTH_MAX,
+  EXPIRATION_MONTH_MIN,
+  EXPIRATION_YEAR_MAX,
+  EXPIRATION_YEAR_MIN,
+  SECURITY_CODE_MAX_LENGTH,
+  SECURITY_CODE_PATTERN,
+  notBlank,
+} from '../../validation/validators';
 
 interface CheckoutGroup {
   presentId: number;
@@ -60,28 +76,27 @@ export class Payment implements OnInit {
   readonly paymentForm: FormGroup<PaymentFormControls> = this.formBuilder.group({
     cardholderName: ['', [
       Validators.required,
-      Validators.pattern(/\S/),
-      Validators.minLength(2),
-      Validators.maxLength(100),
+      Validators.minLength(CARDHOLDER_NAME_MIN_LENGTH),
+      Validators.maxLength(CARDHOLDER_NAME_MAX_LENGTH),
+      notBlank,
     ]],
-    cardNumber: ['', [Validators.required, Validators.maxLength(23), validateCardNumber]],
+    cardNumber: ['', [Validators.required, validateCardNumber]],
     expiration: ['', [Validators.required, validateExpiration]],
     securityCode: ['', [
       Validators.required,
-      Validators.pattern(/^\d{3,4}$/),
-      Validators.maxLength(4),
+      Validators.pattern(SECURITY_CODE_PATTERN),
+      Validators.maxLength(SECURITY_CODE_MAX_LENGTH),
     ]],
   });
   readonly fieldErrorMessages = {
     cardholderName: {
       required: 'payment.cardholderNameInvalid',
-      pattern: 'payment.cardholderNameInvalid',
       minlength: 'payment.cardholderNameInvalid',
       maxlength: 'payment.cardholderNameInvalid',
+      notBlank: 'validation.notBlank',
     },
     cardNumber: {
       required: 'payment.cardNumberInvalid',
-      maxlength: 'payment.cardNumberInvalid',
       cardNumber: 'payment.cardNumberInvalid',
     },
     expiration: {
@@ -107,12 +122,15 @@ export class Payment implements OnInit {
 
   readonly canPay = computed(() => {
     const cards = this.cards();
+    const amount = this.amountDue();
     return cards.length > 0 &&
       cards.every((card) =>
         Number.isSafeInteger(card.unitPrice) &&
-        card.unitPrice >= 0
+        card.unitPrice >= DEVELOPMENT_PAYMENT_AMOUNT_MIN
       ) &&
-      Number.isSafeInteger(this.amountDue());
+      Number.isSafeInteger(amount) &&
+      amount >= DEVELOPMENT_PAYMENT_AMOUNT_MIN &&
+      BigInt(amount) <= BigInt(DEVELOPMENT_PAYMENT_AMOUNT_MAX);
   });
 
   readonly checkoutGroups = computed<CheckoutGroup[]>(() => {
@@ -194,7 +212,7 @@ export class Payment implements OnInit {
         this.errorMessage.set(readHttpErrorCode(error) === 'LOTTERY_CLOSED_FOR_CARD'
           ? 'payment.lotteryClosed'
           : error instanceof HttpErrorResponse && error.status === 400
-            ? 'payment.validationFailed'
+            ? readHttpErrorMessage(error) ?? 'payment.validationFailed'
             : 'payment.failed');
       }
     });
@@ -223,7 +241,11 @@ export class Payment implements OnInit {
 function validateCardNumber(control: AbstractControl<string>): ValidationErrors | null {
   const number = control.value.replace(/[\s-]/g, '');
   if (!number) return null;
-  if (!/^\d{16,19}$/.test(number)) return { cardNumber: true };
+  if (
+    number.length < CARD_NUMBER_MIN_DIGITS ||
+    number.length > CARD_NUMBER_MAX_DIGITS ||
+    !new RegExp(CARD_NUMBER_PATTERN).test(number)
+  ) return { cardNumber: true };
 
   let sum = 0;
   let doubleDigit = false;
@@ -247,11 +269,14 @@ function validateExpiration(control: AbstractControl<string>): ValidationErrors 
   const year = Number(match[1]);
   const month = Number(match[2]);
   const now = new Date();
+  // Match the backend's UTC expiration comparison rather than the browser's local timezone.
   if (
-    month < 1 ||
-    month > 12 ||
-    year < now.getFullYear() ||
-    (year === now.getFullYear() && month < now.getMonth() + 1)
+    month < EXPIRATION_MONTH_MIN ||
+    month > EXPIRATION_MONTH_MAX ||
+    year < EXPIRATION_YEAR_MIN ||
+    year > EXPIRATION_YEAR_MAX ||
+    year < now.getUTCFullYear() ||
+    (year === now.getUTCFullYear() && month < now.getUTCMonth() + 1)
   ) {
     return { expiration: true };
   }

@@ -378,7 +378,7 @@ describe('Catalog', () => {
     expect(button.disabled).toBeFalse();
   });
 
-  it('shows add errors inline on the matching present card', () => {
+  it('shows server add errors inline on the matching present card', () => {
     isAuthenticated.set(true);
     cardService.addCard.and.returnValue(
       throwError(() => new HttpErrorResponse({ error: 'This present is no longer available.' }))
@@ -392,9 +392,8 @@ describe('Catalog', () => {
     ) as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.purchase-controls [role="alert"]')?.textContent).toContain(
-      'The card could not be added. Please try again.'
-    );
+    expect(fixture.nativeElement.querySelector('.purchase-controls [role="alert"]')?.textContent)
+      .toContain('This present is no longer available.');
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 });

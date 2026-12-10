@@ -112,6 +112,29 @@ describe('Register', () => {
     expect(component.registerForm.valid).toBeTrue();
   });
 
+  it('enforces the DTO string limits and rejects whitespace-only required values', () => {
+    component.registerForm.setValue({
+      name: 'N'.repeat(101),
+      email: `a${'x'.repeat(100)}@example.com`,
+      phone: '123456789',
+      password: 'x'.repeat(101),
+    });
+
+    expect(component.registerForm.controls.name.hasError('maxlength')).toBeTrue();
+    expect(component.registerForm.controls.email.hasError('maxlength')).toBeTrue();
+    expect(component.registerForm.controls.password.hasError('maxlength')).toBeTrue();
+
+    component.registerForm.setValue({
+      name: '  ',
+      email: 'customer@example.com',
+      phone: '123456789',
+      password: '        ',
+    });
+
+    expect(component.registerForm.controls.name.hasError('notBlank')).toBeTrue();
+    expect(component.registerForm.controls.password.hasError('notBlank')).toBeTrue();
+  });
+
   it('marks invalid fields touched and shows their translated validation message', () => {
     const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));

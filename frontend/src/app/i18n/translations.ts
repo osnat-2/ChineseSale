@@ -33,6 +33,7 @@ export const englishTranslations = {
     tooSmall: 'This value is below the minimum.',
     tooLarge: 'This value exceeds the maximum.',
     invalidFormat: 'Enter a valid format.',
+    integer: 'Enter a whole number.',
     invalid: 'Enter a valid value.',
   },
   home: {
@@ -417,6 +418,7 @@ export const englishTranslations = {
     donorGiftsEmpty: 'This donor has not donated any presents.',
     donorPresentsLoading: 'Loading this donor’s presents...',
     donorPresentsLoadFailed: 'Unable to load donor presents.',
+    invalidImageUrl: 'The uploaded image did not return a valid local image path. Please choose another image.',
     addPresent: 'Add Present',
     addDonor: 'Add Donor',
     createLottery: 'Create Lottery',
@@ -556,6 +558,7 @@ export const hebrewTranslations = {
     tooSmall: 'הערך קטן מהמינימום.',
     tooLarge: 'הערך גדול מהמקסימום.',
     invalidFormat: 'הזינו ערך בפורמט תקין.',
+    integer: 'יש להזין מספר שלם.',
     invalid: 'הזינו ערך תקין.',
   },
   home: {
@@ -940,6 +943,7 @@ export const hebrewTranslations = {
     donorGiftsEmpty: 'התורם עדיין לא תרם מתנות.',
     donorPresentsLoading: 'המתנות של התורם נטענות...',
     donorPresentsLoadFailed: 'לא ניתן לטעון את המתנות של התורמים.',
+    invalidImageUrl: 'השרת לא החזיר נתיב תקין לתמונה מקומית. יש לבחור תמונה אחרת.',
     addPresent: 'הוספת מתנה',
     addDonor: 'הוספת תורם',
     createLottery: 'יצירת הגרלה',

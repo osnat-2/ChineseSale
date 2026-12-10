@@ -120,6 +120,7 @@
             (change)="onImageSelected($event)">
         </label>
         <app-form-field-error id="present-image-error" [control]="presentForm.controls.imageFile" [messages]="fieldErrorMessages.imageFile" />
+        <app-form-field-error id="present-image-url-error" [control]="presentForm.controls.imageUrl" [messages]="fieldErrorMessages.imageUrl" />
         <p>{{ 'management.imageUploadHint' | translate }}</p>
         @if (imagePreviewUrl()) {
           <img

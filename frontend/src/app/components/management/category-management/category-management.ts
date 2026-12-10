@@ -10,14 +10,19 @@ import { categoryModel } from '../../../models/category';
 import { CategoryService } from '../../../services/categoryService/category-service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { RouterLink } from '@angular/router';
-import { hasApiResponseMessage } from '../../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorMessage } from '../../../models/api-message';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { PrimeUiModule } from '../../../prime-ui.module';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
-import { notBlank, uniqueName } from '../../../validation/validators';
+import {
+  CATEGORY_NAME_MAX_LENGTH,
+  CATEGORY_NAME_MIN_LENGTH,
+  notBlank,
+  uniqueName,
+} from '../../../validation/validators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { createManagementState } from '../shared/management-state';
 
@@ -61,8 +66,8 @@ export class CategoryManagement implements OnInit {
   readonly categoryForm: FormGroup<CategoryFormControls> = this.formBuilder.group({
     name: ['', [
       Validators.required,
-      Validators.minLength(1),
-      Validators.maxLength(100),
+      Validators.minLength(CATEGORY_NAME_MIN_LENGTH),
+      Validators.maxLength(CATEGORY_NAME_MAX_LENGTH),
       notBlank,
       uniqueName(
         () => this.categories().map((category) => category.name),
@@ -128,8 +133,8 @@ export class CategoryManagement implements OnInit {
         this.closeForm();
         this.loadCategories();
       },
-      error: () => {
-        this.actionError.set('management.saveFailed');
+      error: (error: unknown) => {
+        this.actionError.set(readHttpErrorMessage(error) ?? 'management.saveFailed');
         this.saving.set(false);
       },
     });

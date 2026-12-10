@@ -37,26 +37,30 @@
       titleId="donor-form-title"
       [busy]="saving"
       (dismiss)="closeForm()">
-      <form #donorForm="ngForm" class="management-form" (ngSubmit)="saveDonor(donorForm)">
+      <form [formGroup]="donorForm" class="management-form" (ngSubmit)="saveDonor()">
         @if (actionError) {
           <p class="state-message error" role="alert">{{ actionError | translate }}</p>
         }
         <label>
           {{ 'management.name' | translate }}
-          <input name="name" [(ngModel)]="formValue.name" required minlength="2" maxlength="100" pattern=".*\S.*" cdkFocusInitial pInputText>
+          <input formControlName="name" cdkFocusInitial pInputText>
+          <app-form-field-error [control]="donorForm.controls.name" [messages]="fieldErrorMessages.name" />
         </label>
         <label>
           {{ 'management.phone' | translate }}
-          <input name="phone" type="tel" [(ngModel)]="formValue.phone" required [minlength]="phoneMinLength" [maxlength]="phoneMaxLength" [pattern]="phonePattern" pInputText>
+          <input formControlName="phone" type="tel" pInputText>
+          <app-form-field-error [control]="donorForm.controls.phone" [messages]="fieldErrorMessages.phone" />
         </label>
         <label>
           {{ 'management.email' | translate }}
-          <input name="email" type="email" [(ngModel)]="formValue.email" required maxlength="100" pInputText>
+          <input formControlName="email" type="email" pInputText>
+          <app-form-field-error [control]="donorForm.controls.email" [messages]="fieldErrorMessages.email" />
         </label>
         @if (editingDonorId === null) {
           <label>
             {{ 'management.initialPassword' | translate }}
-            <input name="password" type="password" [(ngModel)]="formValue.password" required [minlength]="passwordMinLength" maxlength="72" autocomplete="new-password" pInputText>
+            <input formControlName="password" type="password" autocomplete="new-password" pInputText>
+            <app-form-field-error [control]="donorForm.controls.password" [messages]="fieldErrorMessages.password" />
           </label>
         }
         <div class="form-actions">

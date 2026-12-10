@@ -183,19 +183,15 @@ describe('Login', () => {
     expect(component.errorMessage()).toBe('auth.loginFailed');
   });
 
-  it('uses the shared eight-character password minimum and shows field errors after submit', () => {
-    component.loginForm.setValue({ email: 'user@example.com', password: '1234567' });
-
-    expect(component.loginForm.invalid).toBeTrue();
-    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain(
-      'Password must be at least 8 characters'
-    );
-    component.loginForm.setValue({ email: 'user@example.com', password: '12345678' });
+  it('matches the server login password rule without imposing a minimum length', () => {
+    component.loginForm.setValue({ email: 'user@example.com', password: 'old' });
     expect(component.loginForm.valid).toBeTrue();
+
+    component.loginForm.setValue({ email: 'user@example.com', password: 'x'.repeat(101) });
+    expect(component.loginForm.controls.password.hasError('maxlength')).toBeTrue();
+
+    component.loginForm.setValue({ email: 'user@example.com', password: '        ' });
+    expect(component.loginForm.controls.password.hasError('notBlank')).toBeTrue();
   });
 
   it('shows a translated rate-limit message using Retry-After seconds', () => {

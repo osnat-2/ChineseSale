@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { donorModel } from '../../../models/donor';
 import { presentModel } from '../../../models/present';
 import { DonorService } from '../../../services/donorService/donor-service';
@@ -165,13 +166,51 @@ describe('DonorManagement', () => {
       email: 'donor@example.com',
       password: 'passphrase',
     };
-    component.formValue = input;
+    component.openAddForm();
+    component.donorForm.setValue(input);
     donorService.addDonor.and.returnValue(of({ success: true, message: null, data: null }));
 
-    component.saveDonor({ invalid: false });
+    component.saveDonor();
 
     expect(donorService.addDonor).toHaveBeenCalledWith(input);
     expect(donorService.getAllDonors).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the server validation message in the donor form', () => {
+    component.openAddForm();
+    component.donorForm.setValue({
+      name: 'Donor Name',
+      phone: '123456789',
+      email: 'donor@example.com',
+      password: 'passphrase',
+    });
+    donorService.addDonor.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: {
+        title: 'Validation failed.',
+        errors: { Phone: ['The Phone field is invalid.'] },
+      },
+    })));
+
+    component.saveDonor();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.management-form [role="alert"]')?.textContent)
+      .toContain('Phone: The Phone field is invalid.');
+  });
+
+  it('blocks invalid DTO values before posting', () => {
+    component.openAddForm();
+    component.donorForm.setValue({
+      name: 'D',
+      phone: '123',
+      email: 'not-an-email',
+      password: 'short',
+    });
+
+    component.saveDonor();
+
+    expect(donorService.addDonor).not.toHaveBeenCalled();
   });
 
   it('requires confirmation before deleting a donor', () => {

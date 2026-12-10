@@ -27,7 +27,13 @@ import { UserManagementService } from '../../../services/userManagementService/u
 import { LotteryService } from '../../../services/lotteryService/lottery-service';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
-import { integerValidator } from '../../../validation/validators';
+import {
+  CARD_QUANTITY_MAX,
+  CARD_QUANTITY_MIN,
+  INT32_MAX,
+  POSITIVE_ID_MIN,
+  integerValidator,
+} from '../../../validation/validators';
 import { createManagementState } from '../shared/management-state';
 
 interface PurchaseSummary {
@@ -101,15 +107,44 @@ export class PurchasesManagement implements OnInit {
   readonly canPurchase = computed(() => !this.openLotteryLoading() && this.openLottery()?.isOpen === true);
 
   readonly purchaseForm: FormGroup<PurchaseFormControls> = this.formBuilder.group({
-    userId: new FormControl<number | null>(null, { validators: [Validators.required] }),
-    presentId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    userId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
+    presentId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
     quantity: new FormControl<number | null>(1, {
-      validators: [Validators.required, Validators.min(1), Validators.max(100), integerValidator],
+      validators: [
+        Validators.required,
+        Validators.min(CARD_QUANTITY_MIN),
+        Validators.max(CARD_QUANTITY_MAX),
+        integerValidator,
+      ],
     }),
   });
   readonly fieldErrorMessages = {
-    userId: { required: 'validation.required' },
-    presentId: { required: 'validation.required' },
+    userId: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+    presentId: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
     quantity: {
       required: 'validation.required',
       min: 'validation.tooSmall',

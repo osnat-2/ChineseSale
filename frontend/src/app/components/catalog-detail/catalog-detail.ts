@@ -15,16 +15,24 @@ import { LocalizedCurrencyPipe } from '../../i18n/localized-currency.pipe';
 import { LocalizedNumberPipe } from '../../i18n/localized-number.pipe';
 import { AuthService } from '../../services/authService/auth-service';
 import { CardService } from '../../services/cardService/card-service';
-import { hasApiResponseMessage, readHttpErrorCode } from '../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorCode, readHttpErrorMessage } from '../../models/api-message';
 import { PresentImageUrlPipe } from '../../services/presentService/present-image-url.pipe';
 import { PrimeUiModule } from '../../prime-ui.module';
 import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { OpenLotteryModel } from '../../models/lottery';
 import { FormFieldError } from '../form-field-error/form-field-error';
-import { integerValidator } from '../../validation/validators';
+import {
+  CARD_QUANTITY_MAX,
+  CARD_QUANTITY_MIN,
+  INT32_MAX,
+  POSITIVE_ID_MIN,
+  integerValidator,
+} from '../../validation/validators';
 import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
 
 interface DetailQuantityFormValues {
+  // Keep the API-selected ID in the group so both CardDto fields are validated before submission.
+  presentId: number | null;
   quantity: number | null;
 }
 
@@ -42,11 +50,19 @@ type DetailQuantityFormControls = {
 export class CatalogDetail implements OnInit {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   readonly quantityForm: FormGroup<DetailQuantityFormControls> = this.formBuilder.group({
+    presentId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
     quantity: new FormControl<number | null>(1, {
       validators: [
         Validators.required,
-        Validators.min(1),
-        Validators.max(100),
+        Validators.min(CARD_QUANTITY_MIN),
+        Validators.max(CARD_QUANTITY_MAX),
         integerValidator,
       ],
     }),
@@ -70,7 +86,7 @@ export class CatalogDetail implements OnInit {
   readonly openLottery = signal<OpenLotteryModel | null>(null);
   readonly openLotteryLoading = signal(true);
   readonly openLotteryError = signal(false);
-  readonly maximumQuantity = 100;
+  readonly maximumQuantity = CARD_QUANTITY_MAX;
 
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -84,7 +100,7 @@ export class CatalogDetail implements OnInit {
     const control = this.quantityForm.controls.quantity;
     return control.valid && this.isValidQuantity(this.quantityValue());
   });
-  readonly quantityAtMinimum = computed(() => this.quantityValue() === 1);
+  readonly quantityAtMinimum = computed(() => this.quantityValue() === CARD_QUANTITY_MIN);
   readonly quantityAtMaximum = computed(() => this.quantityValue() === this.maximumQuantity);
 
   readonly canPurchase = computed(() => !this.openLotteryLoading() && this.openLottery()?.isOpen === true);
@@ -107,7 +123,7 @@ export class CatalogDetail implements OnInit {
   ngOnInit(): void {
     this.loadOpenLottery();
     const id = Number(this.route.snapshot.paramMap.get('id'));
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!Number.isInteger(id) || id < POSITIVE_ID_MIN || id > INT32_MAX) {
       this.loading.set(false);
       this.errorMessage.set('detail.notFound');
       return;
@@ -134,6 +150,7 @@ export class CatalogDetail implements OnInit {
       next: (result) => {
         const present = result.success ? result.data?.[0] ?? null : null;
         this.present.set(present);
+        this.quantityForm.controls.presentId.setValue(present?.id ?? null);
         this.errorMessage.set(present ? '' : 'detail.notFound');
         this.loading.set(false);
       },
@@ -161,16 +178,18 @@ export class CatalogDetail implements OnInit {
   }
   addPresentToBasket(): void {
     const quantity = this.quantityForm.controls.quantity.value;
+    const presentId = this.quantityForm.controls.presentId.value;
     const present = this.present();
     if (!present || !this.isAuthenticated() || !this.canPurchase() ||
-        this.submitting() || !this.isValidQuantity(quantity)) {
+        this.submitting() || !this.quantityForm.controls.presentId.valid ||
+        presentId !== present.id || !this.isValidQuantity(quantity)) {
       return;
     }
 
     this.submitting.set(true);
     this.addSuccessMessage.set('');
     this.addErrorMessage.set('');
-    this.cardService.addCard({ presentId: present.id, quantity })
+    this.cardService.addCard({ presentId, quantity })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
       next: (response) => {
@@ -180,7 +199,7 @@ export class CatalogDetail implements OnInit {
       error: (error: unknown) => {
         this.addErrorMessage.set(readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
           ? 'lottery.noOpenPurchases'
-          : 'card.addFailed');
+          : readHttpErrorMessage(error) ?? 'card.addFailed');
         this.submitting.set(false);
       }
     });
@@ -189,7 +208,7 @@ export class CatalogDetail implements OnInit {
   private isValidQuantity(quantity: number | null): quantity is number {
     return typeof quantity === 'number' &&
       Number.isInteger(quantity) &&
-      quantity >= 1 &&
+      quantity >= CARD_QUANTITY_MIN &&
       quantity <= this.maximumQuantity;
   }
 }

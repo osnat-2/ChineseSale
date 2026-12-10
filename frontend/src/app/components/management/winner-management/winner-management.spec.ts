@@ -228,5 +228,9 @@ describe('WinnerManagement', () => {
     expect(lotteryService.addLottery).not.toHaveBeenCalled();
     expect(component.lotteryDateForm.controls.time.touched).toBeTrue();
     expect(component.actionError()).toBe('lottery.dateRequired');
+
+    component.lotteryDateForm.controls.time.setValue('0001-01-01');
+    component.saveLottery();
+    expect(lotteryService.addLottery).not.toHaveBeenCalled();
   });
 });

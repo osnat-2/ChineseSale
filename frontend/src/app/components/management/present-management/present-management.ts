@@ -16,7 +16,7 @@ import { DonorService } from '../../../services/donorService/donor-service';
 import { PresentInput, PresentService } from '../../../services/presentService/present-service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { LocalizedCurrencyPipe } from '../../../i18n/localized-currency.pipe';
-import { hasApiResponseMessage } from '../../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorMessage } from '../../../models/api-message';
 import { PresentImageUrlPipe } from '../../../services/presentService/present-image-url.pipe';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { PrimeUiModule } from '../../../prime-ui.module';
@@ -24,7 +24,22 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
-import { integerValidator, notBlank, uniqueName } from '../../../validation/validators';
+import {
+  DESCRIPTION_MAX_LENGTH,
+  INT32_MAX,
+  PRESENT_IMAGE_URL_MAX_LENGTH,
+  PRESENT_IMAGE_URL_PATTERN,
+  PRESENT_NAME_MAX_LENGTH,
+  PRESENT_NAME_MIN_LENGTH,
+  PRESENT_PRICE_MAX,
+  PRESENT_PRICE_MIN,
+  PRESENT_QUANTITY_MAX,
+  PRESENT_QUANTITY_MIN,
+  POSITIVE_ID_MIN,
+  integerValidator,
+  notBlank,
+  uniqueName,
+} from '../../../validation/validators';
 import { createManagementState } from '../shared/management-state';
 
 interface PresentFormValues extends Omit<PresentInput, 'donorId' | 'categoryId' | 'quantity' | 'price'> {
@@ -78,8 +93,8 @@ export class PresentManagement implements OnInit, OnDestroy {
   readonly presentForm: FormGroup<PresentFormControls> = this.formBuilder.group({
     name: ['', [
       Validators.required,
-      Validators.minLength(1),
-      Validators.maxLength(100),
+      Validators.minLength(PRESENT_NAME_MIN_LENGTH),
+      Validators.maxLength(PRESENT_NAME_MAX_LENGTH),
       notBlank,
       uniqueName(
         () => this.presents().map((present) => present.name),
@@ -88,18 +103,45 @@ export class PresentManagement implements OnInit, OnDestroy {
     ]],
     description: ['', [
       Validators.required,
-      Validators.maxLength(2000),
+      Validators.maxLength(DESCRIPTION_MAX_LENGTH),
       notBlank,
     ]],
-    donorId: new FormControl<number | null>(null, { validators: [Validators.required] }),
-    categoryId: new FormControl<number | null>(null, { validators: [Validators.required] }),
-    imageUrl: this.formBuilder.control(''),
+    donorId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
+    categoryId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
+    imageUrl: this.formBuilder.control('', [
+      Validators.maxLength(PRESENT_IMAGE_URL_MAX_LENGTH),
+      Validators.pattern(PRESENT_IMAGE_URL_PATTERN),
+    ]),
     imageFile: new FormControl<File | null>(null, { validators: [Validators.required] }),
     quantity: new FormControl<number | null>(1, {
-      validators: [Validators.required, Validators.min(1), Validators.max(2147483647), integerValidator],
+      validators: [
+        Validators.required,
+        Validators.min(PRESENT_QUANTITY_MIN),
+        Validators.max(PRESENT_QUANTITY_MAX),
+        integerValidator,
+      ],
     }),
     price: new FormControl<number | null>(10, {
-      validators: [Validators.required, Validators.min(0), Validators.max(2147483647), integerValidator],
+      validators: [
+        Validators.required,
+        Validators.min(PRESENT_PRICE_MIN),
+        Validators.max(PRESENT_PRICE_MAX),
+        integerValidator,
+      ],
     }),
   });
   readonly fieldErrorMessages = {
@@ -115,9 +157,20 @@ export class PresentManagement implements OnInit, OnDestroy {
       maxlength: 'validation.tooLong',
       notBlank: 'validation.notBlank',
     },
-    donorId: { required: 'validation.required' },
-    categoryId: { required: 'validation.required' },
+    donorId: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+    categoryId: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
     imageFile: { required: 'validation.required' },
+    imageUrl: { maxlength: 'validation.tooLong', pattern: 'validation.invalidFormat' },
     quantity: {
       required: 'validation.required',
       min: 'validation.tooSmall',
@@ -165,7 +218,7 @@ export class PresentManagement implements OnInit, OnDestroy {
   readonly imagePreviewUrl = computed(() =>
     this.selectedImagePreviewUrl() || this.presentForm.controls.imageUrl.value
   );
-  readonly maximumPresentValue = 2147483647;
+  readonly maximumPresentValue = INT32_MAX;
 
   clearSearch(): void {
     this.searchTerm.set('');
@@ -173,7 +226,7 @@ export class PresentManagement implements OnInit, OnDestroy {
 
   canAdjustPresentNumber(field: 'quantity' | 'price', adjustment: -1 | 1): boolean {
     const currentValue = field === 'quantity' ? this.selectedQuantity() : this.selectedPrice();
-    const minimum = field === 'quantity' ? 1 : 0;
+    const minimum = field === 'quantity' ? PRESENT_QUANTITY_MIN : PRESENT_PRICE_MIN;
     if (currentValue === null) {
       return false;
     }
@@ -307,6 +360,15 @@ export class PresentManagement implements OnInit, OnDestroy {
   }
 
   private writePresent(imageUrl: string, donorId: number, categoryId: number, quantity: number, price: number): void {
+    const imageUrlControl = this.presentForm.controls.imageUrl;
+    imageUrlControl.setValue(imageUrl);
+    imageUrlControl.markAsTouched();
+    if (!imageUrl.trim() || imageUrlControl.invalid) {
+      this.actionError.set('management.invalidImageUrl');
+      this.saving.set(false);
+      return;
+    }
+
     const { name, description } = this.presentForm.getRawValue();
     const request: PresentInput = {
       name,
@@ -336,8 +398,8 @@ export class PresentManagement implements OnInit, OnDestroy {
         this.clearSelectedImage();
         this.loadPresents();
       },
-      error: () => {
-        this.actionError.set('management.saveFailed');
+      error: (error: unknown) => {
+        this.actionError.set(readHttpErrorMessage(error) ?? 'management.saveFailed');
         this.saving.set(false);
       },
     });
@@ -460,7 +522,7 @@ export class PresentManagement implements OnInit, OnDestroy {
   }
 
   private isLocalImageUrl(imageUrl: string): boolean {
-    return /^\/uploads\/presents\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(imageUrl);
+    return new RegExp(PRESENT_IMAGE_URL_PATTERN).test(imageUrl);
   }
 
   private clearSelectedImage(): void {

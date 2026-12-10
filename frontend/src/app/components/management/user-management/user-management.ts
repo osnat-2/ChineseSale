@@ -21,15 +21,23 @@ import {
   UserManagementService,
 } from '../../../services/userManagementService/user-management-service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
-import { hasApiResponseMessage } from '../../../models/api-message';
+import { hasApiResponseMessage, readHttpErrorMessage } from '../../../models/api-message';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { Search } from '../../search/search';
 import {
+  EMAIL_MAX_LENGTH,
+  EMAIL_PATTERN,
+  INT32_MAX,
+  PASSWORD_MAX_LENGTH,
   notBlank,
   PASSWORD_MIN_LENGTH,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
   PHONE_MAX_LENGTH,
   PHONE_MIN_LENGTH,
   PHONE_PATTERN,
+  POSITIVE_ID_MIN,
+  integerValidator,
   uniqueName,
 } from '../../../validation/validators';
 import { FormFieldError } from '../../form-field-error/form-field-error';
@@ -80,8 +88,8 @@ export class UserManagement implements OnInit {
   readonly userForm: FormGroup<ManagedUserFormControls> = this.formBuilder.group({
     name: ['', [
       Validators.required,
-      Validators.minLength(2),
-      Validators.maxLength(100),
+      Validators.minLength(PERSON_NAME_MIN_LENGTH),
+      Validators.maxLength(PERSON_NAME_MAX_LENGTH),
       notBlank,
     ]],
     phone: ['', [
@@ -89,11 +97,14 @@ export class UserManagement implements OnInit {
       Validators.minLength(PHONE_MIN_LENGTH),
       Validators.maxLength(PHONE_MAX_LENGTH),
       Validators.pattern(PHONE_PATTERN),
+      notBlank,
     ]],
     email: ['', [
       Validators.required,
       Validators.email,
-      Validators.maxLength(100),
+      Validators.pattern(EMAIL_PATTERN),
+      Validators.maxLength(EMAIL_MAX_LENGTH),
+      notBlank,
       uniqueName(
         () => this.users().map((user) => user.email),
         () => this.users().find((user) => user.id === this.editingId())?.email,
@@ -102,9 +113,17 @@ export class UserManagement implements OnInit {
     password: ['', [
       Validators.required,
       Validators.minLength(PASSWORD_MIN_LENGTH),
-      Validators.maxLength(72),
+      Validators.maxLength(PASSWORD_MAX_LENGTH),
+      notBlank,
     ]],
-    roleId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    roleId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
     isActive: this.formBuilder.control<boolean>(true),
   });
   readonly fieldErrorMessages = {
@@ -119,20 +138,27 @@ export class UserManagement implements OnInit {
       minlength: 'auth.phoneMin',
       maxlength: 'validation.tooLong',
       pattern: 'validation.invalidFormat',
+      notBlank: 'validation.notBlank',
     },
     email: {
       required: 'auth.emailRequired',
       email: 'auth.emailInvalid',
+      pattern: 'auth.emailInvalid',
       maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
       uniqueName: 'validation.uniqueName',
     },
     password: {
       required: 'auth.passwordRequired',
       minlength: 'auth.passwordMinLength',
       maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
     },
     roleId: {
       required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
     },
   };
 
@@ -196,8 +222,8 @@ export class UserManagement implements OnInit {
         this.closeForm();
         this.loadUsers();
       },
-      error: () => {
-        this.actionError.set('management.saveFailed');
+      error: (error: unknown) => {
+        this.actionError.set(readHttpErrorMessage(error) ?? 'management.saveFailed');
         this.saving.set(false);
       },
     });

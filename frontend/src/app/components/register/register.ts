@@ -14,7 +14,18 @@ import { UserService } from '../../services/userService/user-service';
 import { userDtoModel } from '../../models/ModelsDto/userDto';
 import { hasApiResponseMessage, readApiResponseMessage, readHttpErrorMessage } from '../../models/api-message';
 import { PrimeUiModule } from '../../prime-ui.module';
-import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
+import {
+  EMAIL_MAX_LENGTH,
+  EMAIL_PATTERN,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PHONE_MAX_LENGTH,
+  PHONE_MIN_LENGTH,
+  PHONE_PATTERN,
+  notBlank,
+} from '../../validation/validators';
 import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
 import { FormFieldError } from '../form-field-error/form-field-error';
 
@@ -43,34 +54,58 @@ export class Register {
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   readonly registerForm: FormGroup<RegisterFormControls> = this.formBuilder.group({
-    name: ['', [Validators.required, Validators.minLength(2)]],
-    email: ['', [Validators.required, Validators.email]],
+    name: ['', [
+      Validators.required,
+      Validators.minLength(PERSON_NAME_MIN_LENGTH),
+      Validators.maxLength(PERSON_NAME_MAX_LENGTH),
+      notBlank,
+    ]],
+    email: ['', [
+      Validators.required,
+      Validators.email,
+      Validators.pattern(EMAIL_PATTERN),
+      Validators.maxLength(EMAIL_MAX_LENGTH),
+      notBlank,
+    ]],
     phone: ['', [
       Validators.required,
       Validators.minLength(PHONE_MIN_LENGTH),
       Validators.maxLength(PHONE_MAX_LENGTH),
       Validators.pattern(PHONE_PATTERN),
     ]],
-    password: ['', [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)]],
+    password: ['', [
+      Validators.required,
+      Validators.minLength(PASSWORD_MIN_LENGTH),
+      Validators.maxLength(PASSWORD_MAX_LENGTH),
+      notBlank,
+    ]],
   });
   readonly fieldErrorMessages = {
     name: {
       required: 'auth.nameRequired',
       minlength: 'auth.nameMin',
+      maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
     },
     email: {
       required: 'auth.emailRequired',
       email: 'auth.emailInvalid',
+      pattern: 'auth.emailInvalid',
+      maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
     },
     phone: {
       required: 'auth.phoneRequired',
       minlength: 'auth.phoneMin',
-      maxlength: 'auth.phoneMin',
+      maxlength: 'validation.tooLong',
       pattern: 'auth.phoneMin',
+      notBlank: 'validation.notBlank',
     },
     password: {
       required: 'auth.passwordRequired',
       minlength: 'auth.passwordMinLength',
+      maxlength: 'validation.tooLong',
+      notBlank: 'validation.notBlank',
     },
   };
   readonly errorMessage = signal('');

@@ -14,9 +14,14 @@ import { UserService } from '../../services/userService/user-service';
 import { AuthService } from '../../services/authService/auth-service';
 import { PrimeUiModule } from '../../prime-ui.module';
 import { HttpErrorResponse } from '@angular/common/http';
-import { PASSWORD_MIN_LENGTH } from '../../validation/validators';
+import {
+  EMAIL_PATTERN,
+  LOGIN_PASSWORD_MAX_LENGTH,
+  notBlank,
+} from '../../validation/validators';
 import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
 import { FormFieldError } from '../form-field-error/form-field-error';
+import { readHttpErrorMessage } from '../../models/api-message';
 
 interface LoginFormValues {
   email: string;
@@ -43,16 +48,19 @@ export class Login {
   private readonly authService = inject(AuthService);
 
   readonly loginForm: FormGroup<LoginFormControls> = this.formBuilder.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)]],
+    email: ['', [Validators.required, Validators.email, Validators.pattern(EMAIL_PATTERN), notBlank]],
+    password: ['', [Validators.required, Validators.maxLength(LOGIN_PASSWORD_MAX_LENGTH), notBlank]],
   });
   readonly emailErrorMessages = {
     required: 'auth.emailRequired',
     email: 'auth.emailInvalid',
+    pattern: 'auth.emailInvalid',
+    notBlank: 'validation.notBlank',
   };
   readonly passwordErrorMessages = {
     required: 'auth.passwordRequired',
-    minlength: 'auth.passwordMinLength',
+    maxlength: 'validation.tooLong',
+    notBlank: 'validation.notBlank',
   };
   readonly errorMessage = signal('');
   readonly errorMessageParams = signal<Record<string, string | number>>({});
@@ -118,11 +126,11 @@ export class Login {
           return;
         }
 
-        this.errorMessage.set(
-          error instanceof HttpErrorResponse && error.status === 401
-            ? 'auth.invalidCredentials'
-            : 'auth.loginTryAgain'
-        );
+        this.errorMessage.set(error instanceof HttpErrorResponse && error.status === 401
+          ? 'auth.invalidCredentials'
+          : error instanceof HttpErrorResponse && error.status === 400
+            ? readHttpErrorMessage(error) ?? 'auth.loginTryAgain'
+            : 'auth.loginTryAgain');
       },
     });
   }
