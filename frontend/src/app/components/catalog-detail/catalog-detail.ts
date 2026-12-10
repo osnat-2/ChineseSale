@@ -21,6 +21,7 @@ import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { OpenLotteryModel } from '../../models/lottery';
 import { FormFieldError } from '../form-field-error/form-field-error';
 import { integerValidator } from '../../validation/validators';
+import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
 
 interface DetailQuantityFormValues {
   quantity: number | null;
@@ -32,7 +33,7 @@ type DetailQuantityFormControls = {
 
 @Component({
   selector: 'app-catalog-detail',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, LocalizedNumberPipe, PresentImageUrlPipe, PrimeUiModule, FormFieldError],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, LocalizedNumberPipe, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, FormFieldError],
   templateUrl: './catalog-detail.html',
   styleUrl: './catalog-detail.scss'
 })
@@ -152,11 +153,6 @@ export class CatalogDetail implements OnInit {
       },
     });
   }
-
-  imageFallback(event: Event): void {
-    (event.target as HTMLImageElement).src = 'assets/present-placeholder.svg';
-  }
-
   addPresentToBasket(): void {
     const quantity = this.quantityForm.controls.quantity.value;
     if (!this.present || !this.isAuthenticated() || !this.canPurchase ||

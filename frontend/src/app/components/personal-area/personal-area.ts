@@ -26,6 +26,7 @@ import { TagModule } from 'primeng/tag';
 import { notBlank, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
 import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
 import { FormFieldError } from '../form-field-error/form-field-error';
+import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
 
 interface PersonalCardSummary {
   presentId: number;
@@ -51,7 +52,7 @@ type ProfileFormControls = {
 
 @Component({
   selector: 'app-personal-area',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, PrimeUiModule, CardModule, TagModule, FormFieldError],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, CardModule, TagModule, FormFieldError],
   templateUrl: './personal-area.html',
   styleUrl: './personal-area.scss',
 })
@@ -354,12 +355,6 @@ export class PersonalArea implements OnInit {
       }
     });
   }
-
-  imageFallback(event: Event): void {
-    const image = event.target as HTMLImageElement;
-    image.src = 'assets/present-placeholder.svg';
-  }
-
   private summarizeCards(cards: cardModel[]): PersonalCardSummary[] {
     const summaries = new Map<number, PersonalCardSummary>();
 

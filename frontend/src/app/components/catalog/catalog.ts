@@ -24,6 +24,7 @@ import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { OpenLotteryModel } from '../../models/lottery';
 import { FormFieldError } from '../form-field-error/form-field-error';
 import { integerValidator } from '../../validation/validators';
+import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
 
 interface CatalogFilterFormValues {
   sortBy: PresentQuery['sortBy'];
@@ -44,7 +45,7 @@ type CatalogQuantityFormControls = {
 
 @Component({
   selector: 'app-catalog',
-  imports: [ReactiveFormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, PrimeUiModule, SelectModule, Search, FormFieldError],
+  imports: [ReactiveFormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, SelectModule, Search, FormFieldError],
   templateUrl: './catalog.html',
   styleUrl: './catalog.scss'
 })
@@ -307,10 +308,5 @@ export class Catalog {
         this.categoryErrorMessage = 'catalog.categoriesUnavailable';
       },
     });
-  }
-
-  imageFallback(event: Event): void {
-    const image = event.target as HTMLImageElement;
-    image.src = 'assets/present-placeholder.svg';
   }
 }

@@ -46,11 +46,11 @@ describe('CategoryManagement', () => {
   });
 
   it('filters categories by name and clears the search', () => {
-    component.categories = [
+    component.categories.set([
       { id: 1, name: 'Books', isActive: true },
       { id: 2, name: 'Home goods', isActive: true },
-    ];
-    component.searchTerm = 'HOME';
+    ]);
+    component.searchTerm.set('HOME');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.management-card').length).toBe(1);
@@ -84,12 +84,12 @@ describe('CategoryManagement', () => {
     await fixture.whenRenderingDone();
     fixture.detectChanges();
 
-    expect(component.formOpen).toBeFalse();
+    expect(component.formOpen()).toBeFalse();
   });
 
   it('does not dismiss the category form while saving', () => {
     component.openAddForm();
-    component.saving = true;
+    component.saving.set(true);
     fixture.detectChanges();
     const closeButton = fixture.nativeElement.querySelector(
       'app-management-dialog .management-modal-close'
@@ -99,7 +99,7 @@ describe('CategoryManagement', () => {
     closeButton.click();
     fixture.detectChanges();
 
-    expect(component.formOpen).toBeTrue();
+    expect(component.formOpen()).toBeTrue();
   });
 
   it('creates a category and refreshes the server list', () => {
@@ -122,7 +122,7 @@ describe('CategoryManagement', () => {
     }));
     component.saveCategory();
 
-    expect(component.actionSuccess).toBe('');
+    expect(component.actionSuccess()).toBe('');
   });
 
   it('does not create a category when the typed form is invalid', () => {
@@ -136,7 +136,7 @@ describe('CategoryManagement', () => {
 
   it('rejects blank and duplicate names but allows the current name in edit mode', () => {
     const existing = { id: 3, name: 'Books', isActive: true };
-    component.categories = [existing];
+    component.categories.set([existing]);
     component.openAddForm();
     component.categoryForm.controls.name.setValue(' b o o k s ');
 

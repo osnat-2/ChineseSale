@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import {
   FormControl,
   FormGroup,
@@ -18,6 +18,8 @@ import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
 import { notBlank, uniqueName } from '../../../validation/validators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { createManagementState } from '../shared/management-state';
 
 interface CategoryFormValues {
   name: string;
@@ -32,8 +34,29 @@ type CategoryFormControls = {
   selector: 'app-category-management',
   imports: [RouterLink, ReactiveFormsModule, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search, FormFieldError],
   templateUrl: './category-management.html',
+  // OnPush בודק את התצוגה בעקבות אירועים ו-signals במקום בדיקה בכל מחזור שינוי.
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CategoryManagement implements OnInit {
+  private readonly categoryService = inject(CategoryService);
+  // takeUntilDestroyed מפסיק את הבקשות הפעילות כשהמסך נהרס, ומונע מהן לשנות מצב שכבר אינו מוצג.
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly state = createManagementState<categoryModel>({
+    matchesSearch: (category, query) => category.name.toLocaleLowerCase().includes(query),
+  });
+
+  readonly categories = this.state.items;
+  readonly searchTerm = this.state.searchTerm;
+  readonly filteredCategories = this.state.filteredItems;
+  readonly loading = this.state.loading;
+  readonly saving = this.state.saving;
+  readonly formOpen = this.state.formOpen;
+  readonly editingId = this.state.editingId;
+  readonly deleteConfirmationId = this.state.deleteConfirmationId;
+  readonly loadError = this.state.loadError;
+  readonly actionError = this.state.actionError;
+  readonly actionSuccess = this.state.actionSuccess;
+
   private readonly formBuilder = inject(NonNullableFormBuilder);
   readonly categoryForm: FormGroup<CategoryFormControls> = this.formBuilder.group({
     name: ['', [
@@ -42,8 +65,8 @@ export class CategoryManagement implements OnInit {
       Validators.maxLength(100),
       notBlank,
       uniqueName(
-        () => this.categories.map((category) => category.name),
-        () => this.categories.find((category) => category.id === this.editingId)?.name,
+        () => this.categories().map((category) => category.name),
+        () => this.categories().find((category) => category.id === this.editingId())?.name,
       ),
     ]],
     isActive: this.formBuilder.control(true),
@@ -57,151 +80,113 @@ export class CategoryManagement implements OnInit {
       uniqueName: 'validation.uniqueName',
     },
   };
-
-  categories: categoryModel[] = [];
-  searchTerm = '';
-  loading = false;
-  saving = false;
-  formOpen = false;
-  editingId: number | null = null;
-  deleteConfirmationId: number | null = null;
-  loadError = '';
-  actionError = '';
-  actionSuccess = '';
-  private readonly categoryService = inject(CategoryService);
-
-  get filteredCategories(): categoryModel[] {
-    const query = this.searchTerm.trim().toLocaleLowerCase();
-    return query
-      ? this.categories.filter((category) => category.name.toLocaleLowerCase().includes(query))
-      : this.categories;
-  }
-
   ngOnInit(): void {
     this.loadCategories();
   }
 
   clearSearch(): void {
-    this.searchTerm = '';
+    this.searchTerm.set('');
   }
 
   openAddForm(): void {
-    this.editingId = null;
+    this.state.beginForm(null);
     this.categoryForm.reset(this.emptyForm());
-    this.clearMessages();
-    this.formOpen = true;
   }
 
   openEditForm(category: categoryModel): void {
-    this.editingId = category.id;
+    this.state.beginForm(category.id);
     this.categoryForm.reset({ name: category.name, isActive: category.isActive });
-    this.clearMessages();
-    this.formOpen = true;
   }
 
   closeForm(): void {
-    if (this.saving) {
-      return;
-    }
-    this.formOpen = false;
-    this.editingId = null;
+    this.state.closeForm();
   }
 
   saveCategory(): void {
     this.categoryForm.markAllAsTouched();
-    if (this.categoryForm.invalid || this.saving) {
+    if (this.categoryForm.invalid || this.saving()) {
       return;
     }
 
-    this.saving = true;
-    this.actionError = '';
+    this.saving.set(true);
+    this.actionError.set('');
     const formValue = this.categoryForm.getRawValue();
-    const request = this.editingId === null
+    const editingId = this.editingId();
+    const request = editingId === null
       ? this.categoryService.createCategory(formValue)
-      : this.categoryService.updateCategory(this.editingId, formValue);
+      : this.categoryService.updateCategory(editingId, formValue);
 
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.actionError = 'management.saveFailed';
-          this.saving = false;
+          this.actionError.set('management.saveFailed');
+          this.saving.set(false);
           return;
         }
-        this.actionSuccess = hasApiResponseMessage(result) ? '' : 'management.saveSuccess';
-        this.saving = false;
+        this.actionSuccess.set(hasApiResponseMessage(result) ? '' : 'management.saveSuccess');
+        this.saving.set(false);
         this.closeForm();
         this.loadCategories();
       },
       error: () => {
-        this.actionError = 'management.saveFailed';
-        this.saving = false;
+        this.actionError.set('management.saveFailed');
+        this.saving.set(false);
       },
     });
   }
 
   requestDelete(id: number): void {
-    this.actionError = '';
-    this.actionSuccess = '';
-    this.deleteConfirmationId = id;
+    this.state.requestDelete(id);
   }
 
   cancelDelete(): void {
-    if (this.saving) {
-      return;
-    }
-    this.deleteConfirmationId = null;
+    this.state.cancelDelete();
   }
 
   deleteCategory(id: number): void {
-    if (this.saving || this.deleteConfirmationId !== id) {
+    if (this.saving() || this.deleteConfirmationId() !== id) {
       return;
     }
-    this.saving = true;
-    this.actionError = '';
-    this.categoryService.deleteCategory(id).subscribe({
+    this.saving.set(true);
+    this.actionError.set('');
+    this.categoryService.deleteCategory(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.actionError = 'management.deleteFailed';
-          this.saving = false;
+          this.actionError.set('management.deleteFailed');
+          this.saving.set(false);
           return;
         }
-        this.actionSuccess = hasApiResponseMessage(result) ? '' : 'management.deleteSuccess';
-        this.deleteConfirmationId = null;
-        this.saving = false;
+        this.actionSuccess.set(hasApiResponseMessage(result) ? '' : 'management.deleteSuccess');
+        this.deleteConfirmationId.set(null);
+        this.saving.set(false);
         this.loadCategories();
       },
       error: () => {
-        this.actionError = 'management.deleteFailed';
-        this.saving = false;
+        this.actionError.set('management.deleteFailed');
+        this.saving.set(false);
       },
     });
   }
 
   private loadCategories(): void {
-    this.loading = true;
-    this.loadError = '';
-    this.categoryService.getAllCategories(true).subscribe({
+    this.loading.set(true);
+    this.loadError.set('');
+    this.categoryService.getAllCategories(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.categories = [];
-          this.loadError = 'management.loadFailed';
+          this.categories.set([]);
+          this.loadError.set('management.loadFailed');
         } else {
-          this.categories = result.data ?? [];
+          this.categories.set(result.data ?? []);
         }
         this.categoryForm.controls.name.updateValueAndValidity({ emitEvent: false });
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.loadError = 'management.loadFailed';
-        this.loading = false;
+        this.loadError.set('management.loadFailed');
+        this.loading.set(false);
       },
     });
-  }
-
-  private clearMessages(): void {
-    this.actionError = '';
-    this.actionSuccess = '';
-    this.deleteConfirmationId = null;
   }
 
   private emptyForm(): CategoryFormValues {

@@ -47,11 +47,11 @@ describe('RoleManagement', () => {
   });
 
   it('filters roles by name or description and clears the search', () => {
-    component.roles = [
+    component.roles.set([
       { id: 1, name: 'Admin', description: 'Management access', isActive: true, isDeleted: false },
       { id: 2, name: 'Donor', description: 'Present contributor', isActive: true, isDeleted: false },
-    ];
-    component.searchTerm = 'contributor';
+    ]);
+    component.searchTerm.set('contributor');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.management-card').length).toBe(1);
@@ -71,7 +71,7 @@ describe('RoleManagement', () => {
 
   it('opens the update form for custom roles in a modal', () => {
     const role = makeRole(9, 'Auditor');
-    component.roles = [role];
+    component.roles.set([role]);
     component.openEditForm(role);
     fixture.detectChanges();
 
@@ -91,12 +91,12 @@ describe('RoleManagement', () => {
     await fixture.whenRenderingDone();
     fixture.detectChanges();
 
-    expect(component.formOpen).toBeFalse();
+    expect(component.formOpen()).toBeFalse();
   });
 
   it('does not dismiss the role form while saving', () => {
     component.openAddForm();
-    component.saving = true;
+    component.saving.set(true);
     fixture.detectChanges();
     const closeButton = fixture.nativeElement.querySelector(
       'app-management-dialog .management-modal-close'
@@ -106,18 +106,18 @@ describe('RoleManagement', () => {
     closeButton.click();
     fixture.detectChanges();
 
-    expect(component.formOpen).toBeTrue();
+    expect(component.formOpen()).toBeTrue();
   });
 
   it('does not expose edit or delete controls for built-in roles', () => {
-    component.roles = [makeRole(1, 'Admin')];
+    component.roles.set([makeRole(1, 'Admin')]);
     fixture.detectChanges();
     const card = fixture.nativeElement.querySelector('.management-card') as HTMLElement;
     expect(card.querySelector('.card-actions')).toBeNull();
-    component.openEditForm(component.roles[0]);
-    expect(component.formOpen).toBeFalse();
-    component.requestDelete(component.roles[0].id);
-    component.deleteRole(component.roles[0].id);
+    component.openEditForm(component.roles()[0]);
+    expect(component.formOpen()).toBeFalse();
+    component.requestDelete(component.roles()[0].id);
+    component.deleteRole(component.roles()[0].id);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-management-dialog [role="alertdialog"]')).toBeNull();
     expect(roleService.deleteRole).not.toHaveBeenCalled();
@@ -125,7 +125,7 @@ describe('RoleManagement', () => {
 
   it('requires confirmation in the shared dialog before deleting a custom role', () => {
     const role = makeRole(9, 'Auditor');
-    component.roles = [role];
+    component.roles.set([role]);
     roleService.deleteRole.and.returnValue(of({ success: true, message: null, data: null }));
 
     component.deleteRole(role.id);
@@ -164,7 +164,7 @@ describe('RoleManagement', () => {
 
   it('rejects blank fields and duplicate names but allows the current name in edit mode', () => {
     const existing = makeRole(9, 'Auditor');
-    component.roles = [existing];
+    component.roles.set([existing]);
     component.openAddForm();
     component.roleForm.controls.name.setValue(' a u d i t o r ');
     component.roleForm.controls.description.setValue('   ');

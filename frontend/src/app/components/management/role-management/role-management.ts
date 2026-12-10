@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -18,6 +19,7 @@ import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
 import { notBlank, uniqueName } from '../../../validation/validators';
+import { createManagementState } from '../shared/management-state';
 
 interface RoleFormValues {
   name: RoleInput['name'];
@@ -33,18 +35,36 @@ type RoleFormControls = {
   selector: 'app-role-management',
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search, FormFieldError],
   templateUrl: './role-management.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoleManagement {
   private readonly roleService = inject(RoleService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly state = createManagementState<roleModel>({
+    matchesSearch: (role, query) =>
+      [role.name, role.description].some((value) => value.toLocaleLowerCase().includes(query)),
+  });
+
+  readonly roles = this.state.items;
+  readonly searchTerm = this.state.searchTerm;
+  readonly filteredRoles = this.state.filteredItems;
+  readonly loading = this.state.loading;
+  readonly saving = this.state.saving;
+  readonly formOpen = this.state.formOpen;
+  readonly editingId = this.state.editingId;
+  readonly deleteConfirmationId = this.state.deleteConfirmationId;
+  readonly loadError = this.state.loadError;
+  readonly actionError = this.state.actionError;
+  readonly actionSuccess = this.state.actionSuccess;
 
   readonly roleForm: FormGroup<RoleFormControls> = this.formBuilder.group({
     name: ['', [
       Validators.required,
       notBlank,
       uniqueName(
-        () => this.roles.map((role) => role.name),
-        () => this.roles.find((role) => role.id === this.editingId)?.name,
+        () => this.roles().map((role) => role.name),
+        () => this.roles().find((role) => role.id === this.editingId())?.name,
       ),
     ]],
     description: ['', [Validators.required, notBlank]],
@@ -62,60 +82,33 @@ export class RoleManagement {
     },
   };
 
-  roles: roleModel[] = [];
-  searchTerm = '';
-  loading = false;
-  saving = false;
-  formOpen = false;
-  editingId: number | null = null;
-  deleteConfirmationId: number | null = null;
-  loadError = '';
-  actionError = '';
-  actionSuccess = '';
-  get filteredRoles(): roleModel[] {
-    const query = this.searchTerm.trim().toLocaleLowerCase();
-    return query
-      ? this.roles.filter((role) =>
-        [role.name, role.description].some((value) => value.toLocaleLowerCase().includes(query))
-      )
-      : this.roles;
-  }
-
   ngOnInit(): void {
     this.loadRoles();
   }
 
   clearSearch(): void {
-    this.searchTerm = '';
+    this.searchTerm.set('');
   }
 
   openAddForm(): void {
-    this.editingId = null;
+    this.state.beginForm(null);
     this.roleForm.reset(this.emptyForm());
-    this.clearMessages();
-    this.formOpen = true;
   }
 
   openEditForm(role: roleModel): void {
     if (this.isBuiltIn(role)) {
       return;
     }
-    this.editingId = role.id;
+    this.state.beginForm(role.id);
     this.roleForm.reset({
       name: role.name,
       description: role.description,
       isActive: role.isActive,
     });
-    this.clearMessages();
-    this.formOpen = true;
   }
 
   closeForm(): void {
-    if (this.saving) {
-      return;
-    }
-    this.formOpen = false;
-    this.editingId = null;
+    this.state.closeForm();
   }
 
   isBuiltIn(role: roleModel): boolean {
@@ -124,105 +117,95 @@ export class RoleManagement {
 
   saveRole(): void {
     this.roleForm.markAllAsTouched();
-    if (this.roleForm.invalid || this.saving) {
+    if (this.roleForm.invalid || this.saving()) {
       return;
     }
-    this.saving = true;
-    this.actionError = '';
+    this.saving.set(true);
+    this.actionError.set('');
     const formValue = this.roleForm.getRawValue();
-    const request = this.editingId === null
+    const editingId = this.editingId();
+    const request = editingId === null
       ? this.roleService.createRole(formValue)
-      : this.roleService.updateRole(this.editingId, formValue);
-    request.subscribe({
+      : this.roleService.updateRole(editingId, formValue);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.actionError = 'management.saveFailed';
-          this.saving = false;
+          this.actionError.set('management.saveFailed');
+          this.saving.set(false);
           return;
         }
-        this.actionSuccess = hasApiResponseMessage(result) ? '' : 'management.saveSuccess';
-        this.saving = false;
+        this.actionSuccess.set(hasApiResponseMessage(result) ? '' : 'management.saveSuccess');
+        this.saving.set(false);
         this.closeForm();
         this.loadRoles();
       },
       error: () => {
-        this.actionError = 'management.saveFailed';
-        this.saving = false;
+        this.actionError.set('management.saveFailed');
+        this.saving.set(false);
       },
     });
   }
 
   requestDelete(id: number): void {
-    const role = this.roles.find((item) => item.id === id);
+    const role = this.roles().find((item) => item.id === id);
     if (!role || this.isBuiltIn(role)) {
       return;
     }
-    this.actionError = '';
-    this.actionSuccess = '';
-    this.deleteConfirmationId = id;
+    this.state.requestDelete(id);
   }
 
   cancelDelete(): void {
-    if (this.saving) {
-      return;
-    }
-    this.deleteConfirmationId = null;
+    this.state.cancelDelete();
   }
 
   deleteRole(id: number): void {
-    const role = this.roles.find((item) => item.id === id);
-    if (this.saving || this.deleteConfirmationId !== id || !role || this.isBuiltIn(role)) {
+    const role = this.roles().find((item) => item.id === id);
+    if (this.saving() || this.deleteConfirmationId() !== id || !role || this.isBuiltIn(role)) {
       return;
     }
-    this.saving = true;
-    this.actionError = '';
-    this.roleService.deleteRole(id).subscribe({
+    this.saving.set(true);
+    this.actionError.set('');
+    this.roleService.deleteRole(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.actionError = 'management.deleteFailed';
-          this.saving = false;
+          this.actionError.set('management.deleteFailed');
+          this.saving.set(false);
           return;
         }
-        this.actionSuccess = hasApiResponseMessage(result) ? '' : 'management.deleteSuccess';
-        this.deleteConfirmationId = null;
-        this.saving = false;
+        this.actionSuccess.set(hasApiResponseMessage(result) ? '' : 'management.deleteSuccess');
+        this.deleteConfirmationId.set(null);
+        this.saving.set(false);
         this.loadRoles();
       },
       error: () => {
-        this.actionError = 'management.deleteFailed';
-        this.saving = false;
+        this.actionError.set('management.deleteFailed');
+        this.saving.set(false);
       },
     });
   }
 
   private loadRoles(): void {
-    this.loading = true;
-    this.loadError = '';
-    this.roleService.getAllRoles().subscribe({
+    this.loading.set(true);
+    this.loadError.set('');
+    this.roleService.getAllRoles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.roles = [];
-          this.loadError = 'management.loadFailed';
+          this.roles.set([]);
+          this.loadError.set('management.loadFailed');
         } else {
-          this.roles = result.data ?? [];
+          this.roles.set(result.data ?? []);
         }
         this.roleForm.controls.name.updateValueAndValidity({ emitEvent: false });
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.loadError = 'management.loadFailed';
-        this.loading = false;
+        this.loadError.set('management.loadFailed');
+        this.loading.set(false);
       },
     });
   }
 
   private emptyForm(): RoleFormValues {
     return { name: '', description: '', isActive: true };
-  }
-
-  private clearMessages(): void {
-    this.actionError = '';
-    this.actionSuccess = '';
-    this.deleteConfirmationId = null;
   }
 }

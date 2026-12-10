@@ -13,38 +13,38 @@
     </button>
   </header>
 
-  @if (actionError && !formOpen && deleteConfirmationId === null) {
-    <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+  @if (actionError() && !formOpen() && deleteConfirmationId() === null) {
+    <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
   }
-  @if (actionSuccess) {
-    <p class="state-message success" role="status">{{ actionSuccess | translate }}</p>
+  @if (actionSuccess()) {
+    <p class="state-message success" role="status">{{ actionSuccess() | translate }}</p>
   }
-  @if (loadError) {
+  @if (loadError()) {
     <div class="state-message error" role="alert">
-      <span>{{ loadError | translate }}</span>
-      <button type="button" class="secondary-action" (click)="loadPresents()" [disabled]="loadingPresents" pButton>
+      <span>{{ loadError() | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadPresents()" [disabled]="loadingPresents()" pButton>
         {{ 'management.retry' | translate }}
       </button>
     </div>
   }
-  @if (referenceError && !formOpen) {
+  @if (referenceError() && !formOpen()) {
     <div class="state-message error" role="alert">
-      <span>{{ referenceError | translate }}</span>
-      <button type="button" class="secondary-action" (click)="retryFormReferences()" [disabled]="loadingReferences" pButton>
+      <span>{{ referenceError() | translate }}</span>
+      <button type="button" class="secondary-action" (click)="retryFormReferences()" [disabled]="loadingReferences()" pButton>
         {{ 'management.retry' | translate }}
       </button>
     </div>
   }
 
-  @if (formOpen) {
+  @if (formOpen()) {
     <app-management-dialog
-      [titleKey]="editingPresentId === null ? 'forms.addPresent' : 'forms.editPresent'"
+      [titleKey]="editingPresentId() === null ? 'forms.addPresent' : 'forms.editPresent'"
       titleId="present-form-title"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="closeForm()">
     <form [formGroup]="presentForm" class="management-form" (ngSubmit)="savePresent()">
-        @if (actionError) {
-          <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+        @if (actionError()) {
+          <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
         }
 
         <label>
@@ -73,7 +73,7 @@
             inputId="present-donor-id"
             ariaLabelledBy="present-donor-label"
             formControlName="donorId"
-            [options]="donorOptions"
+            [options]="donorOptions()"
             optionLabel="name"
             optionValue="id"
             optionDisabled="disabled"
@@ -96,7 +96,7 @@
             inputId="present-category-id"
             ariaLabelledBy="present-category-label"
             formControlName="categoryId"
-            [options]="categoryOptions"
+            [options]="categoryOptions()"
             optionLabel="name"
             optionValue="id"
             optionDisabled="disabled"
@@ -121,10 +121,10 @@
         </label>
         <app-form-field-error id="present-image-error" [control]="presentForm.controls.imageFile" [messages]="fieldErrorMessages.imageFile" />
         <p>{{ 'management.imageUploadHint' | translate }}</p>
-        @if (imagePreviewUrl) {
+        @if (imagePreviewUrl()) {
           <img
             class="present-image-preview"
-            [src]="(imagePreviewUrl | presentImageUrl)"
+            [src]="(imagePreviewUrl() | presentImageUrl)"
             [alt]="'management.imagePreview' | translate">
         }
 
@@ -178,28 +178,28 @@
         </div>
         <p>{{ 'management.quantityHint' | translate }}</p>
 
-        @if (loadingReferences) {
+        @if (loadingReferences()) {
           <p class="state-message">{{ 'management.loadingReferences' | translate }}</p>
         }
-        @if (referenceError) {
+        @if (referenceError()) {
           <div class="state-message error" role="alert">
-            <span>{{ referenceError | translate }}</span>
-            <button type="button" class="secondary-action" (click)="retryFormReferences()" [disabled]="loadingReferences" pButton>
+            <span>{{ referenceError() | translate }}</span>
+            <button type="button" class="secondary-action" (click)="retryFormReferences()" [disabled]="loadingReferences()" pButton>
               {{ 'management.retry' | translate }}
             </button>
           </div>
         }
-        @if (!loadingReferences && (!donors.length || !categories.length)) {
+        @if (!loadingReferences() && (!donors().length || !categories().length)) {
           <p class="state-message error" role="alert">
             {{ 'management.referenceRequired' | translate }}
           </p>
         }
 
         <div class="form-actions">
-          <button type="submit" class="primary-action" [disabled]="presentForm.invalid || saving || loadingReferences || !donors.length || !categories.length" pButton>
-            {{ (saving ? 'management.saving' : 'management.save') | translate }}
+          <button type="submit" class="primary-action" [disabled]="presentForm.invalid || saving() || loadingReferences() || !donors().length || !categories().length" pButton>
+            {{ (saving() ? 'management.saving' : 'management.save') | translate }}
           </button>
-          <button type="button" class="secondary-action" [disabled]="saving" (click)="closeForm()" pButton>
+          <button type="button" class="secondary-action" [disabled]="saving()" (click)="closeForm()" pButton>
             {{ 'management.cancel' | translate }}
           </button>
         </div>
@@ -207,24 +207,24 @@
     </app-management-dialog>
   }
 
-  @if (loadingPresents && !presents.length) {
+  @if (loadingPresents() && !presents().length) {
     <p class="state-message" role="status">{{ 'management.loading' | translate }}</p>
   }
-  @if (loadingPresents && presents.length) {
+  @if (loadingPresents() && presents().length) {
     <p class="state-message" role="status" aria-live="polite">{{ 'management.refreshing' | translate }}</p>
   }
-  @if (!loadingPresents && !loadError && presents.length === 0) {
+  @if (!loadingPresents() && !loadError() && presents().length === 0) {
     <p class="empty-state">
       {{ 'management.presentEmpty' | translate }}
     </p>
   }
 
-  @if (presents.length > 0) {
-    <div class="management-search" [attr.aria-busy]="loadingPresents">
+  @if (presents().length > 0) {
+    <div class="management-search" [attr.aria-busy]="loadingPresents()">
       <label for="present-search">{{ 'management.searchRecords' | translate }}</label>
       <div class="management-search-controls">
-        <app-search inputId="present-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm" (searchChange)="searchTerm = $event" />
-        @if (searchTerm) {
+        <app-search inputId="present-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm()" (searchChange)="searchTerm.set($event)" />
+        @if (searchTerm()) {
           <button type="button" class="secondary-action" (click)="clearSearch()" pButton>
             {{ 'management.clearSearch' | translate }}
           </button>
@@ -232,15 +232,15 @@
       </div>
     </div>
   }
-  @if (!loadingPresents && !loadError && presents.length > 0 && !filteredPresents.length) {
+  @if (!loadingPresents() && !loadError() && presents().length > 0 && !filteredPresents().length) {
     <p class="empty-state">
       {{ 'management.noSearchResults' | translate }}
     </p>
   }
 
-  @if (filteredPresents.length > 0) {
-    <div class="management-cards" [attr.aria-busy]="loadingPresents">
-      @for (present of filteredPresents; track present.id) {
+  @if (filteredPresents().length > 0) {
+    <div class="management-cards" [attr.aria-busy]="loadingPresents()">
+      @for (present of filteredPresents(); track present.id) {
         <article class="management-card">
       <div class="card-heading">
         <h2>{{ present.name }}</h2>
@@ -268,23 +268,23 @@
     </div>
   }
 
-  @if (deleteConfirmationId; as presentId) {
+  @if (deleteConfirmationId(); as presentId) {
     <app-management-dialog
       [role]="'alertdialog'"
       titleKey="management.deletePresentTitle"
       titleId="delete-present-title"
       descriptionId="delete-present-description"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="cancelDelete()">
       <p id="delete-present-description">{{ 'management.confirmDeletePresent' | translate }}</p>
-      @if (actionError) {
-        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      @if (actionError()) {
+        <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
       }
       <div class="form-actions">
-        <button type="button" class="danger-action" [disabled]="saving" (click)="deletePresent(presentId)" pButton>
-          {{ (saving ? 'management.saving' : 'management.confirm') | translate }}
+        <button type="button" class="danger-action" [disabled]="saving()" (click)="deletePresent(presentId)" pButton>
+          {{ (saving() ? 'management.saving' : 'management.confirm') | translate }}
         </button>
-        <button type="button" class="secondary-action" [disabled]="saving" (click)="cancelDelete()" pButton>
+        <button type="button" class="secondary-action" [disabled]="saving()" (click)="cancelDelete()" pButton>
           {{ 'management.cancel' | translate }}
         </button>
       </div>

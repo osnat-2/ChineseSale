@@ -13,25 +13,25 @@
     </button>
   </header>
 
-  @if (actionError && !formOpen && deleteConfirmationId === null) {
-    <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+  @if (actionError() && !formOpen() && deleteConfirmationId() === null) {
+    <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
   }
-  @if (actionSuccess) {
-    <p class="state-message success" role="status">{{ actionSuccess | translate }}</p>
+  @if (actionSuccess()) {
+    <p class="state-message success" role="status">{{ actionSuccess() | translate }}</p>
   }
-  @if (loadError) {
-    <p class="state-message error" role="alert">{{ loadError | translate }}</p>
+  @if (loadError()) {
+    <p class="state-message error" role="alert">{{ loadError() | translate }}</p>
   }
 
-  @if (formOpen) {
+  @if (formOpen()) {
     <app-management-dialog
-      [titleKey]="editingId === null ? 'forms.addUser' : 'forms.editUser'"
+      [titleKey]="editingId() === null ? 'forms.addUser' : 'forms.editUser'"
       titleId="user-form-title"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="closeForm()">
     <form [formGroup]="userForm" class="management-form" (ngSubmit)="saveUser()">
-        @if (actionError) {
-          <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+        @if (actionError()) {
+          <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
         }
         <label>
           {{ 'management.name' | translate }}
@@ -62,7 +62,7 @@
             pInputText>
           <app-form-field-error id="user-email-error" [control]="userForm.controls.email" [messages]="fieldErrorMessages.email" />
         </label>
-        @if (editingId === null) {
+        @if (editingId() === null) {
           <label>
             {{ 'management.initialPassword' | translate }}
             <input
@@ -81,7 +81,7 @@
             inputId="user-role-id"
             ariaLabelledBy="user-role-label"
             formControlName="roleId"
-            [options]="roleOptions"
+            [options]="roleOptions()"
             optionLabel="name"
             optionValue="id"
             optionDisabled="disabled"
@@ -95,22 +95,22 @@
             </ng-template>
           </p-select>
         </label>
-        @if (editingId !== null) {
+        @if (editingId() !== null) {
           <label class="checkbox-label">
             <p-checkbox inputId="user-active" formControlName="isActive" [binary]="true" />
             <span>{{ 'management.active' | translate }}</span>
           </label>
         }
-        @if (roles.length === 0) {
+        @if (roles().length === 0) {
           <p class="state-message error" role="alert">
             {{ 'management.rolesLoadFailed' | translate }}
           </p>
         }
         <div class="form-actions">
-          <button type="submit" class="primary-action" [disabled]="userForm.invalid || saving || roles.length === 0" pButton>
-            {{ (saving ? 'management.saving' : 'management.save') | translate }}
+          <button type="submit" class="primary-action" [disabled]="userForm.invalid || saving() || roles().length === 0" pButton>
+            {{ (saving() ? 'management.saving' : 'management.save') | translate }}
           </button>
-          <button type="button" class="secondary-action" [disabled]="saving" (click)="closeForm()" pButton>
+          <button type="button" class="secondary-action" [disabled]="saving()" (click)="closeForm()" pButton>
             {{ 'management.cancel' | translate }}
           </button>
         </div>
@@ -118,21 +118,21 @@
     </app-management-dialog>
   }
 
-  @if (loading) {
+  @if (loading()) {
     <p class="state-message">{{ 'management.loading' | translate }}</p>
   }
-  @if (!loading && !loadError && users.length === 0) {
+  @if (!loading() && !loadError() && users().length === 0) {
     <p class="empty-state">
       {{ 'management.userEmpty' | translate }}
     </p>
   }
 
-  @if (!loading && users.length > 0) {
+  @if (!loading() && users().length > 0) {
     <div class="management-search">
       <label for="user-search">{{ 'management.searchRecords' | translate }}</label>
       <div class="management-search-controls">
-        <app-search inputId="user-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm" (searchChange)="searchTerm = $event" />
-        @if (searchTerm) {
+        <app-search inputId="user-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm()" (searchChange)="searchTerm.set($event)" />
+        @if (searchTerm()) {
           <button type="button" class="secondary-action" (click)="clearSearch()" pButton>
             {{ 'management.clearSearch' | translate }}
           </button>
@@ -140,15 +140,15 @@
       </div>
     </div>
   }
-  @if (!loading && !loadError && users.length > 0 && !filteredUsers.length) {
+  @if (!loading() && !loadError() && users().length > 0 && !filteredUsers().length) {
     <p class="empty-state">
       {{ 'management.noSearchResults' | translate }}
     </p>
   }
 
-  @if (!loading && filteredUsers.length > 0) {
+  @if (!loading() && filteredUsers().length > 0) {
     <div class="management-cards">
-      @for (user of filteredUsers; track user.id) {
+      @for (user of filteredUsers(); track user.id) {
         <article class="management-card">
       <div class="card-heading">
         <h2>{{ user.name }}</h2>
@@ -175,23 +175,23 @@
     </div>
   }
 
-  @if (deleteConfirmationId; as userId) {
+  @if (deleteConfirmationId(); as userId) {
     <app-management-dialog
       [role]="'alertdialog'"
       titleKey="management.deleteUserTitle"
       titleId="delete-user-title"
       descriptionId="delete-user-description"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="cancelDelete()">
       <p id="delete-user-description">{{ 'management.confirmDeleteUser' | translate }}</p>
-      @if (actionError) {
-        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      @if (actionError()) {
+        <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
       }
       <div class="form-actions">
-        <button type="button" class="danger-action" [disabled]="saving" (click)="deleteUser(userId)" pButton>
-          {{ (saving ? 'management.saving' : 'management.confirm') | translate }}
+        <button type="button" class="danger-action" [disabled]="saving()" (click)="deleteUser(userId)" pButton>
+          {{ (saving() ? 'management.saving' : 'management.confirm') | translate }}
         </button>
-        <button type="button" class="secondary-action" [disabled]="saving" (click)="cancelDelete()" pButton>
+        <button type="button" class="secondary-action" [disabled]="saving()" (click)="cancelDelete()" pButton>
           {{ 'management.cancel' | translate }}
         </button>
       </div>

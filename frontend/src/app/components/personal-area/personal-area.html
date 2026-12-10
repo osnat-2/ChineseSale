@@ -237,7 +237,7 @@
               <img
                 [src]="(summary.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
                 [alt]="summary.presentName"
-                (error)="imageFallback($event)">
+                appImageFallback>
             </div>
             <div class="personal-present-content">
               <p class="personal-present-label">{{ 'catalog.present' | translate }}</p>
@@ -282,7 +282,7 @@
               <img
                 [src]="(summary.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
                 [alt]="summary.presentName"
-                (error)="imageFallback($event)">
+                appImageFallback>
             </div>
             <div class="personal-present-content">
               <p class="personal-present-label">{{ 'catalog.present' | translate }}</p>

@@ -25,7 +25,7 @@
 
   @if (!loading && present) {
     <article class="detail-layout">
-      <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name" (error)="imageFallback($event)" />
+      <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name" appImageFallback />
       <div>
       <!-- <p class="eyebrow">{{ 'detail.featured' | translate }}</p> -->
       <h1><bdi>{{ present.name }}</bdi></h1>

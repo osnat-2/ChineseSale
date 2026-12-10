@@ -1124,3 +1124,19 @@ Validation:
 
 - Full Angular test suite: 249 passed, 0 failed.
 - Scoped `git diff --check`: passed.
+
+## Management Signals and Shared Image Fallback (2026-12-10)
+
+**Status:** Implemented after explicit approval and validated.
+
+- Added `createManagementState<T>` in `frontend/src/app/components/management/shared/management-state.ts` to own the shared management signals, form/delete transitions, and computed search results. The search matcher is per-screen; an optional additional-filter callback can read component signals so future user-management role filters remain pluggable. Donor-specific expandable gifts remain user-management component state for the later donor merge.
+- Migrated category first, followed by present, purchases, role, and user management. Component state is signal-based, filtered/derived lists are computed, and each management screen uses OnPush. Existing typed Reactive Forms, request payloads, upload/payment flows, protected-role checks, and per-screen response handling remain component-owned.
+- Added one standalone `AppImageFallbackDirective` at `frontend/src/app/shared/directives/app-image-fallback.directive.ts`; applied it to catalog, catalog detail, personal area, winners, and winner views.
+- Donor management was explicitly excluded: no donor-management files were changed, its form remains as-is for the planned merge/deletion, and it does not use the directive.
+- No backend, API, model, migration, or service behavior changes.
+
+### Validation
+
+- Angular development build passed: `npx ng build --configuration development`.
+- Focused management-state, five management component, directive, and image-consumer specs passed: 108/108.
+- `git diff --check` passed.

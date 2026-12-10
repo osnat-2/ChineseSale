@@ -53,11 +53,11 @@ describe('UserManagement', () => {
   });
 
   it('filters users by name, contact details, or role and clears the search', () => {
-    component.users = [
+    component.users.set([
       makeUser(),
       { ...makeUser(), id: 6, name: 'Another Member', email: 'other@example.com', roleName: 'Donor' },
-    ];
-    component.searchTerm = 'DONOR';
+    ]);
+    component.searchTerm.set('DONOR');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.management-card').length).toBe(1);
@@ -113,7 +113,7 @@ describe('UserManagement', () => {
 
   it('rejects blank names and duplicate emails while allowing the current email in edit mode', () => {
     const existing = makeUser();
-    component.users = [existing];
+    component.users.set([existing]);
     component.openAddForm();
     component.userForm.controls.name.setValue('   ');
     component.userForm.controls.email.setValue('MEMBER@example.com');

@@ -4,6 +4,7 @@ import { winnerResultModel } from '../../models/winner';
 import { readHttpErrorMessage } from '../../models/api-message';
 import { PresentImageUrlPipe } from '../../services/presentService/present-image-url.pipe';
 import { WinnerService } from '../../services/winnerService/winner-service';
+import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
 
 interface WinnerGroup {
   key: string;
@@ -16,7 +17,7 @@ interface WinnerGroup {
 
 @Component({
   selector: 'app-winners',
-  imports: [TranslatePipe, PresentImageUrlPipe],
+  imports: [TranslatePipe, PresentImageUrlPipe, AppImageFallbackDirective],
   templateUrl: './winners.html',
   styleUrl: './winners.scss',
 })
@@ -55,11 +56,6 @@ export class Winners implements OnInit {
   ngOnInit(): void {
     this.loadResults();
   }
-
-  imageFallback(event: Event): void {
-    (event.target as HTMLImageElement).src = 'assets/present-placeholder.svg';
-  }
-
   private loadResults(): void {
     this.loading = true;
     this.errorMessage = '';

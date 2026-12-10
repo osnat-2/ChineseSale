@@ -105,7 +105,7 @@ describe('PresentManagement', () => {
   });
 
   it('shows update and delete actions for every present', () => {
-    component.presents = [{ ...makePresent(), categoryName: 'Home goods' }];
+    component.presents.set([{ ...makePresent(), categoryName: 'Home goods' }]);
     fixture.detectChanges();
 
     const card = fixture.nativeElement.querySelector('.management-card') as HTMLElement;
@@ -114,16 +114,16 @@ describe('PresentManagement', () => {
   });
 
   it('filters presents by name, description, and category and clears the search', () => {
-    component.presents = [makePresent(), {
+    component.presents.set([makePresent(), {
       ...makePresent(),
       id: 2,
       name: 'Second gift',
       description: 'Blue wool blanket',
       categoryId: 9,
       categoryName: 'Home goods',
-    }];
-    component.categories = [{ id: 9, name: 'Home goods', isActive: true }];
-    component.searchTerm = 'home goods';
+    }]);
+    component.categories.set([{ id: 9, name: 'Home goods', isActive: true }]);
+    component.searchTerm.set('home goods');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.management-card').length).toBe(1);
@@ -200,7 +200,7 @@ describe('PresentManagement', () => {
 
   it('rejects blank fields and duplicate names but allows the current name in edit mode', () => {
     const existing = makePresent();
-    component.presents = [existing];
+    component.presents.set([existing]);
     component.openAddForm();
     component.presentForm.controls.name.setValue(' gift basket ');
     component.presentForm.controls.description.setValue('   ');
@@ -214,11 +214,11 @@ describe('PresentManagement', () => {
 
   it('requires a replacement upload when editing a present with an external image URL', () => {
     component.openEditForm({ ...makePresent(), imageUrl: 'https://example.com/gift.jpg' });
-    expect(component.imageIsRequired).toBeTrue();
+    expect(component.imageIsRequired()).toBeTrue();
   });
 
   it('requires an explicit confirmation before deleting a present', () => {
-    component.presents = [makePresent()];
+    component.presents.set([makePresent()]);
     presentService.deletePresent.and.returnValue(of({ success: true, message: null, data: null }));
 
     component.deletePresent(1);

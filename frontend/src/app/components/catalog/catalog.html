@@ -103,7 +103,7 @@
       <a [routerLink]="['/catalog', present.id]" [queryParams]="catalogQueryParams">
         <div class="present-card-media">
           <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name"
-            (error)="imageFallback($event)" />
+            appImageFallback />
         </div>
         <div class="present-card-body">
           <!-- <p class="card-label">{{ 'catalog.present' | translate }}</p> -->

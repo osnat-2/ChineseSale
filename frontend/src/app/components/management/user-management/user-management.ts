@@ -1,4 +1,5 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -32,6 +33,7 @@ import {
   uniqueName,
 } from '../../../validation/validators';
 import { FormFieldError } from '../../form-field-error/form-field-error';
+import { createManagementState } from '../shared/management-state';
 
 interface ManagedUserFormValues extends Omit<ManagedUserCreate, 'roleId'> {
   roleId: number | null;
@@ -46,11 +48,34 @@ type ManagedUserFormControls = {
   selector: 'app-user-management',
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, SelectModule, TagModule, Search, FormFieldError],
   templateUrl: './user-management.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UserManagement implements OnInit {
   private readonly userService = inject(UserManagementService);
   private readonly roleService = inject(RoleService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly state = createManagementState<managedUserModel>({
+    matchesSearch: (user, query) =>
+      [user.name, user.email, user.phone, user.roleName]
+        .some((value) => value.toLocaleLowerCase().includes(query)),
+  });
+
+  readonly users = this.state.items;
+  readonly searchTerm = this.state.searchTerm;
+  readonly filteredUsers = this.state.filteredItems;
+  readonly loading = this.state.loading;
+  readonly saving = this.state.saving;
+  readonly formOpen = this.state.formOpen;
+  readonly editingId = this.state.editingId;
+  readonly deleteConfirmationId = this.state.deleteConfirmationId;
+  readonly loadError = this.state.loadError;
+  readonly actionError = this.state.actionError;
+  readonly actionSuccess = this.state.actionSuccess;
+  readonly roles = signal<roleModel[]>([]);
+  readonly roleOptions = computed(() =>
+    this.roles().map((role) => ({ ...role, disabled: !role.isActive }))
+  );
 
   readonly userForm: FormGroup<ManagedUserFormControls> = this.formBuilder.group({
     name: ['', [
@@ -70,8 +95,8 @@ export class UserManagement implements OnInit {
       Validators.email,
       Validators.maxLength(100),
       uniqueName(
-        () => this.users.map((user) => user.email),
-        () => this.users.find((user) => user.id === this.editingId)?.email,
+        () => this.users().map((user) => user.email),
+        () => this.users().find((user) => user.id === this.editingId())?.email,
       ),
     ]],
     password: ['', [
@@ -111,58 +136,23 @@ export class UserManagement implements OnInit {
     },
   };
 
-  users: managedUserModel[] = [];
-  roles: roleModel[] = [];
-  searchTerm = '';
-  loading = false;
-  saving = false;
-  formOpen = false;
-  editingId: number | null = null;
-  deleteConfirmationId: number | null = null;
-  loadError = '';
-  actionError = '';
-  actionSuccess = '';
-  private roleOptionsSource: roleModel[] | null = null;
-  private roleOptionsValue: Array<roleModel & { disabled: boolean }> = [];
-
-  get roleOptions() {
-    if (this.roleOptionsSource !== this.roles) {
-      this.roleOptionsSource = this.roles;
-      this.roleOptionsValue = this.roles.map((role) => ({ ...role, disabled: !role.isActive }));
-    }
-
-    return this.roleOptionsValue;
-  }
-
-  get filteredUsers(): managedUserModel[] {
-    const query = this.searchTerm.trim().toLocaleLowerCase();
-    return query
-      ? this.users.filter((user) =>
-        [user.name, user.email, user.phone, user.roleName]
-          .some((value) => value.toLocaleLowerCase().includes(query))
-      )
-      : this.users;
-  }
-
   ngOnInit(): void {
     this.loadUsers();
     this.loadRoles();
   }
 
   clearSearch(): void {
-    this.searchTerm = '';
+    this.searchTerm.set('');
   }
 
   openAddForm(): void {
-    this.editingId = null;
+    this.state.beginForm(null);
     this.userForm.enable({ emitEvent: false });
-    this.userForm.reset(this.emptyForm(this.roles.find((role) => role.isActive)?.id ?? null));
-    this.clearMessages();
-    this.formOpen = true;
+    this.userForm.reset(this.emptyForm(this.roles().find((role) => role.isActive)?.id ?? null));
   }
 
   openEditForm(user: managedUserModel): void {
-    this.editingId = user.id;
+    this.state.beginForm(user.id);
     this.userForm.reset({
       name: user.name,
       phone: user.phone,
@@ -172,120 +162,112 @@ export class UserManagement implements OnInit {
       isActive: user.isActive,
     });
     this.userForm.controls.password.disable({ emitEvent: false });
-    this.clearMessages();
-    this.formOpen = true;
   }
 
   closeForm(): void {
-    if (this.saving) {
+    if (!this.state.closeForm()) {
       return;
     }
-    this.formOpen = false;
-    this.editingId = null;
     this.userForm.enable({ emitEvent: false });
   }
 
   saveUser(): void {
     this.userForm.markAllAsTouched();
-    if (this.userForm.invalid || this.saving || this.userForm.controls.roleId.value === null) {
+    if (this.userForm.invalid || this.saving() || this.userForm.controls.roleId.value === null) {
       return;
     }
 
     const roleId = this.userForm.controls.roleId.value;
-    this.saving = true;
-    this.actionError = '';
-    const request = this.editingId === null
+    this.saving.set(true);
+    this.actionError.set('');
+    const editingId = this.editingId();
+    const request = editingId === null
       ? this.userService.createUser(this.createPayload(roleId))
-      : this.userService.updateUser(this.editingId, this.updatePayload(roleId));
-    request.subscribe({
+      : this.userService.updateUser(editingId, this.updatePayload(roleId));
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.actionError = 'management.saveFailed';
-          this.saving = false;
+          this.actionError.set('management.saveFailed');
+          this.saving.set(false);
           return;
         }
-        this.actionSuccess = hasApiResponseMessage(result) ? '' : 'management.saveSuccess';
-        this.saving = false;
+        this.actionSuccess.set(hasApiResponseMessage(result) ? '' : 'management.saveSuccess');
+        this.saving.set(false);
         this.closeForm();
         this.loadUsers();
       },
       error: () => {
-        this.actionError = 'management.saveFailed';
-        this.saving = false;
+        this.actionError.set('management.saveFailed');
+        this.saving.set(false);
       },
     });
   }
 
   requestDelete(id: number): void {
-    this.actionError = '';
-    this.actionSuccess = '';
-    this.deleteConfirmationId = id;
+    this.state.requestDelete(id);
   }
 
   cancelDelete(): void {
-    if (this.saving) {
-      return;
-    }
-    this.deleteConfirmationId = null;
+    this.state.cancelDelete();
   }
 
   deleteUser(id: number): void {
-    if (this.saving || this.deleteConfirmationId !== id) {
+    if (this.saving() || this.deleteConfirmationId() !== id) {
       return;
     }
-    this.saving = true;
-    this.actionError = '';
-    this.userService.deleteUser(id).subscribe({
+    this.saving.set(true);
+    this.actionError.set('');
+    this.userService.deleteUser(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.actionError = 'management.deleteFailed';
-          this.saving = false;
+          this.actionError.set('management.deleteFailed');
+          this.saving.set(false);
           return;
         }
-        this.actionSuccess = hasApiResponseMessage(result) ? '' : 'management.deleteSuccess';
-        this.deleteConfirmationId = null;
-        this.saving = false;
+        this.actionSuccess.set(hasApiResponseMessage(result) ? '' : 'management.deleteSuccess');
+        this.deleteConfirmationId.set(null);
+        this.saving.set(false);
         this.loadUsers();
       },
       error: () => {
-        this.actionError = 'management.deleteFailed';
-        this.saving = false;
+        this.actionError.set('management.deleteFailed');
+        this.saving.set(false);
       },
     });
   }
 
   private loadUsers(): void {
-    this.loading = true;
-    this.loadError = '';
-    this.userService.getAllUsers().subscribe({
+    this.loading.set(true);
+    this.loadError.set('');
+    this.userService.getAllUsers().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.users = [];
-          this.loadError = 'management.loadFailed';
+          this.users.set([]);
+          this.loadError.set('management.loadFailed');
         } else {
-          this.users = result.data ?? [];
+          this.users.set(result.data ?? []);
         }
         this.userForm.controls.email.updateValueAndValidity({ emitEvent: false });
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.loadError = 'management.loadFailed';
-        this.loading = false;
+        this.loadError.set('management.loadFailed');
+        this.loading.set(false);
       },
     });
   }
 
   private loadRoles(): void {
-    this.roleService.getAllRoles().subscribe({
+    this.roleService.getAllRoles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.actionError = 'management.rolesLoadFailed';
+          this.actionError.set('management.rolesLoadFailed');
         } else {
-          this.roles = result.data ?? [];
+          this.roles.set(result.data ?? []);
         }
       },
       error: () => {
-        this.actionError = 'management.rolesLoadFailed';
+        this.actionError.set('management.rolesLoadFailed');
       },
     });
   }
@@ -302,11 +284,5 @@ export class UserManagement implements OnInit {
 
   private emptyForm(roleId: number | null = null): ManagedUserFormValues {
     return { name: '', phone: '', email: '', password: '', roleId, isActive: true };
-  }
-
-  private clearMessages(): void {
-    this.actionError = '';
-    this.actionSuccess = '';
-    this.deleteConfirmationId = null;
   }
 }

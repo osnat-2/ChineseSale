@@ -21,7 +21,7 @@
           <img
             [src]="(winner.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
             [alt]="winner.presentName"
-            (error)="imageFallback($event)" />
+            appImageFallback />
           <div>
             <h2><bdi>{{ winner.presentName }}</bdi></h2>
             <p><bdi>{{ winner.winnerName }}</bdi></p>

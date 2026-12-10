@@ -21,7 +21,7 @@
           <img
             [src]="(group.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
             [alt]="group.presentName"
-            (error)="imageFallback($event)" />
+            appImageFallback />
           <div class="winner-card-content">
             <h2><bdi>{{ group.presentName }}</bdi></h2>
             <p class="lottery-date">
