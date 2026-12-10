@@ -161,6 +161,20 @@ describe('RoleManagement', () => {
     expect(roleService.createRole).not.toHaveBeenCalled();
     expect(component.roleForm.controls.name.touched).toBeTrue();
   });
+
+  it('rejects blank fields and duplicate names but allows the current name in edit mode', () => {
+    const existing = makeRole(9, 'Auditor');
+    component.roles = [existing];
+    component.openAddForm();
+    component.roleForm.controls.name.setValue(' a u d i t o r ');
+    component.roleForm.controls.description.setValue('   ');
+
+    expect(component.roleForm.controls.name.errors?.['uniqueName']).toBeTrue();
+    expect(component.roleForm.controls.description.errors?.['notBlank']).toBeTrue();
+
+    component.openEditForm(existing);
+    expect(component.roleForm.controls.name.errors?.['uniqueName']).toBeUndefined();
+  });
 });
 
 function makeRole(id: number, name: string): roleModel {

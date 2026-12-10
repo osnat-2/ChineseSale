@@ -25,9 +25,11 @@ export const englishTranslations = {
   },
   validation: {
     required: 'This field is required.',
+    notBlank: 'Enter a value that is not blank.',
     tooShort: 'This value is too short.',
     tooLong: 'This value is too long.',
     email: 'Enter a valid email address.',
+    uniqueName: 'This value is already in use.',
     tooSmall: 'This value is below the minimum.',
     tooLarge: 'This value exceeds the maximum.',
     invalidFormat: 'Enter a valid format.',
@@ -546,9 +548,11 @@ export const hebrewTranslations = {
   },
   validation: {
     required: 'זהו שדה חובה.',
+    notBlank: 'יש להזין ערך שאינו ריק.',
     tooShort: 'הערך קצר מדי.',
     tooLong: 'הערך ארוך מדי.',
     email: 'הזינו כתובת אימייל תקינה.',
+    uniqueName: 'הערך הזה כבר נמצא בשימוש.',
     tooSmall: 'הערך קטן מהמינימום.',
     tooLarge: 'הערך גדול מהמקסימום.',
     invalidFormat: 'הזינו ערך בפורמט תקין.',

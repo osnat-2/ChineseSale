@@ -23,7 +23,14 @@ import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { hasApiResponseMessage } from '../../../models/api-message';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { Search } from '../../search/search';
-import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../../validation/validators';
+import {
+  notBlank,
+  PASSWORD_MIN_LENGTH,
+  PHONE_MAX_LENGTH,
+  PHONE_MIN_LENGTH,
+  PHONE_PATTERN,
+  uniqueName,
+} from '../../../validation/validators';
 import { FormFieldError } from '../../form-field-error/form-field-error';
 
 interface ManagedUserFormValues extends Omit<ManagedUserCreate, 'roleId'> {
@@ -50,7 +57,7 @@ export class UserManagement implements OnInit {
       Validators.required,
       Validators.minLength(2),
       Validators.maxLength(100),
-      Validators.pattern(/.*\S.*/),
+      notBlank,
     ]],
     phone: ['', [
       Validators.required,
@@ -58,7 +65,15 @@ export class UserManagement implements OnInit {
       Validators.maxLength(PHONE_MAX_LENGTH),
       Validators.pattern(PHONE_PATTERN),
     ]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
+    email: ['', [
+      Validators.required,
+      Validators.email,
+      Validators.maxLength(100),
+      uniqueName(
+        () => this.users.map((user) => user.email),
+        () => this.users.find((user) => user.id === this.editingId)?.email,
+      ),
+    ]],
     password: ['', [
       Validators.required,
       Validators.minLength(PASSWORD_MIN_LENGTH),
@@ -72,7 +87,7 @@ export class UserManagement implements OnInit {
       required: 'validation.required',
       minlength: 'validation.tooShort',
       maxlength: 'validation.tooLong',
-      pattern: 'validation.invalidFormat',
+      notBlank: 'validation.notBlank',
     },
     phone: {
       required: 'auth.phoneRequired',
@@ -84,6 +99,7 @@ export class UserManagement implements OnInit {
       required: 'auth.emailRequired',
       email: 'auth.emailInvalid',
       maxlength: 'validation.tooLong',
+      uniqueName: 'validation.uniqueName',
     },
     password: {
       required: 'auth.passwordRequired',
@@ -249,6 +265,7 @@ export class UserManagement implements OnInit {
         } else {
           this.users = result.data ?? [];
         }
+        this.userForm.controls.email.updateValueAndValidity({ emitEvent: false });
         this.loading = false;
       },
       error: () => {

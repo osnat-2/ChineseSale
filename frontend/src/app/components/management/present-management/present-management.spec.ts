@@ -198,6 +198,20 @@ describe('PresentManagement', () => {
     expect(component.presentForm.controls.name.touched).toBeTrue();
   });
 
+  it('rejects blank fields and duplicate names but allows the current name in edit mode', () => {
+    const existing = makePresent();
+    component.presents = [existing];
+    component.openAddForm();
+    component.presentForm.controls.name.setValue(' gift basket ');
+    component.presentForm.controls.description.setValue('   ');
+
+    expect(component.presentForm.controls.name.errors?.['uniqueName']).toBeTrue();
+    expect(component.presentForm.controls.description.errors?.['notBlank']).toBeTrue();
+
+    component.openEditForm(existing);
+    expect(component.presentForm.controls.name.errors?.['uniqueName']).toBeUndefined();
+  });
+
   it('requires a replacement upload when editing a present with an external image URL', () => {
     component.openEditForm({ ...makePresent(), imageUrl: 'https://example.com/gift.jpg' });
     expect(component.imageIsRequired).toBeTrue();

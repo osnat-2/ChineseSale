@@ -93,6 +93,16 @@ describe('PersonalArea', () => {
     expect(component).toBeTruthy();
   });
 
+  it('does not save a profile with a whitespace-only name', () => {
+    fixture.detectChanges();
+    component.profileForm.controls.name.setValue('   ');
+
+    component.saveProfile();
+
+    expect(component.profileForm.controls.name.errors?.['notBlank']).toBeTrue();
+    expect(userService.updateMyProfile).not.toHaveBeenCalled();
+  });
+
   it('shows paid and unpaid cards grouped by present without identifiers', () => {
     const laptop = {
       id: 4,

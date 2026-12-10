@@ -134,6 +134,21 @@ describe('CategoryManagement', () => {
     expect(component.categoryForm.controls.name.touched).toBeTrue();
   });
 
+  it('rejects blank and duplicate names but allows the current name in edit mode', () => {
+    const existing = { id: 3, name: 'Books', isActive: true };
+    component.categories = [existing];
+    component.openAddForm();
+    component.categoryForm.controls.name.setValue(' b o o k s ');
+
+    expect(component.categoryForm.controls.name.errors?.['uniqueName']).toBeTrue();
+
+    component.categoryForm.controls.name.setValue('   ');
+    expect(component.categoryForm.controls.name.errors?.['notBlank']).toBeTrue();
+
+    component.openEditForm(existing);
+    expect(component.categoryForm.controls.name.errors?.['uniqueName']).toBeUndefined();
+  });
+
   it('requires confirmation before deletion', () => {
     categoryService.deleteCategory.and.returnValue(of({ success: true, message: null, data: null }));
     component.deleteCategory(3);

@@ -6,9 +6,11 @@ type FormErrorMessages = Partial<Record<string, string>>;
 
 const errorPriority = [
   'required',
+  'notBlank',
   'minlength',
   'maxlength',
   'email',
+  'uniqueName',
   'min',
   'max',
   'pattern',
@@ -20,9 +22,11 @@ const errorPriority = [
 
 const defaultMessages: Record<string, string> = {
   required: 'validation.required',
+  notBlank: 'validation.notBlank',
   minlength: 'validation.tooShort',
   maxlength: 'validation.tooLong',
   email: 'validation.email',
+  uniqueName: 'validation.uniqueName',
   min: 'validation.tooSmall',
   max: 'validation.tooLarge',
   pattern: 'validation.invalidFormat',

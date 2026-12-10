@@ -23,7 +23,7 @@ import { UserProfile, UserService } from '../../services/userService/user-servic
 import { PrimeUiModule } from '../../prime-ui.module';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
-import { PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
+import { notBlank, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
 import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
 import { FormFieldError } from '../form-field-error/form-field-error';
 
@@ -62,7 +62,7 @@ export class PersonalArea implements OnInit {
       Validators.required,
       Validators.minLength(2),
       Validators.maxLength(100),
-      Validators.pattern(/.*\S.*/),
+      notBlank,
     ]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
     phone: ['', [
@@ -77,7 +77,7 @@ export class PersonalArea implements OnInit {
       required: 'personal.invalidName',
       minlength: 'personal.invalidName',
       maxlength: 'personal.invalidName',
-      pattern: 'personal.invalidName',
+      notBlank: 'validation.notBlank',
     },
     email: {
       required: 'personal.invalidEmail',

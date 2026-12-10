@@ -74,6 +74,33 @@ describe('FormFieldError', () => {
       .toContain('Enter a valid format.');
   });
 
+  it('shows the default non-blank validation message', () => {
+    const control = new FormControl('   ', {
+      nonNullable: true,
+      validators: [() => ({ notBlank: true })],
+    });
+    control.markAsDirty();
+    fixture.componentRef.setInput('control', control);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.field-error')?.textContent)
+      .toContain('Enter a value that is not blank.');
+  });
+
+  it('shows the Hebrew duplicate-value message', () => {
+    TestBed.inject(LanguageService).setLanguage('he');
+    const control = new FormControl('Gift', {
+      nonNullable: true,
+      validators: [() => ({ uniqueName: true })],
+    });
+    control.markAsDirty();
+    fixture.componentRef.setInput('control', control);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.field-error')?.textContent)
+      .toContain('הערך הזה כבר נמצא בשימוש.');
+  });
+
   it('shows a mapped custom date validation message', () => {
     const control = new FormControl('2026-02-30', {
       nonNullable: true,

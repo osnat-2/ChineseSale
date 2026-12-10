@@ -111,6 +111,21 @@ describe('UserManagement', () => {
     expect(component.userForm.controls.name.touched).toBeTrue();
   });
 
+  it('rejects blank names and duplicate emails while allowing the current email in edit mode', () => {
+    const existing = makeUser();
+    component.users = [existing];
+    component.openAddForm();
+    component.userForm.controls.name.setValue('   ');
+    component.userForm.controls.email.setValue('MEMBER@example.com');
+
+    expect(component.userForm.controls.name.errors?.['notBlank']).toBeTrue();
+    expect(component.userForm.controls.email.errors?.['uniqueName']).toBeTrue();
+
+    component.openEditForm(existing);
+    component.userForm.controls.email.setValue(' MEMBER@EXAMPLE.COM ');
+    expect(component.userForm.controls.email.errors?.['uniqueName']).toBeUndefined();
+  });
+
   it('requires explicit confirmation before deleting a user', () => {
     userService.deleteUser.and.returnValue(of({ success: true, message: null, data: null }));
     component.deleteUser(5);

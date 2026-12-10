@@ -17,6 +17,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
+import { notBlank, uniqueName } from '../../../validation/validators';
 
 interface RoleFormValues {
   name: RoleInput['name'];
@@ -38,18 +39,26 @@ export class RoleManagement {
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   readonly roleForm: FormGroup<RoleFormControls> = this.formBuilder.group({
-    name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
-    description: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
+    name: ['', [
+      Validators.required,
+      notBlank,
+      uniqueName(
+        () => this.roles.map((role) => role.name),
+        () => this.roles.find((role) => role.id === this.editingId)?.name,
+      ),
+    ]],
+    description: ['', [Validators.required, notBlank]],
     isActive: this.formBuilder.control(true),
   });
   readonly fieldErrorMessages = {
     name: {
       required: 'validation.required',
-      pattern: 'validation.invalidFormat',
+      notBlank: 'validation.notBlank',
+      uniqueName: 'validation.uniqueName',
     },
     description: {
       required: 'validation.required',
-      pattern: 'validation.invalidFormat',
+      notBlank: 'validation.notBlank',
     },
   };
 
@@ -197,6 +206,7 @@ export class RoleManagement {
         } else {
           this.roles = result.data ?? [];
         }
+        this.roleForm.controls.name.updateValueAndValidity({ emitEvent: false });
         this.loading = false;
       },
       error: () => {

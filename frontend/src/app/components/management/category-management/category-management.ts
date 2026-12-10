@@ -17,6 +17,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
+import { notBlank, uniqueName } from '../../../validation/validators';
 
 interface CategoryFormValues {
   name: string;
@@ -39,7 +40,11 @@ export class CategoryManagement implements OnInit {
       Validators.required,
       Validators.minLength(1),
       Validators.maxLength(100),
-      Validators.pattern(/.*\S.*/),
+      notBlank,
+      uniqueName(
+        () => this.categories.map((category) => category.name),
+        () => this.categories.find((category) => category.id === this.editingId)?.name,
+      ),
     ]],
     isActive: this.formBuilder.control(true),
   });
@@ -48,7 +53,8 @@ export class CategoryManagement implements OnInit {
       required: 'validation.required',
       minlength: 'validation.tooShort',
       maxlength: 'validation.tooLong',
-      pattern: 'validation.invalidFormat',
+      notBlank: 'validation.notBlank',
+      uniqueName: 'validation.uniqueName',
     },
   };
 
@@ -182,6 +188,7 @@ export class CategoryManagement implements OnInit {
         } else {
           this.categories = result.data ?? [];
         }
+        this.categoryForm.controls.name.updateValueAndValidity({ emitEvent: false });
         this.loading = false;
       },
       error: () => {

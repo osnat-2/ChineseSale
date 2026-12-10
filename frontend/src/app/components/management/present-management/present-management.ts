@@ -23,7 +23,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
 import { FormFieldError } from '../../form-field-error/form-field-error';
-import { integerValidator } from '../../../validation/validators';
+import { integerValidator, notBlank, uniqueName } from '../../../validation/validators';
 
 interface PresentFormValues extends Omit<PresentInput, 'donorId' | 'categoryId' | 'quantity' | 'price'> {
   donorId: number | null;
@@ -54,12 +54,16 @@ export class PresentManagement implements OnInit, OnDestroy {
       Validators.required,
       Validators.minLength(1),
       Validators.maxLength(100),
-      Validators.pattern(/.*\S.*/),
+      notBlank,
+      uniqueName(
+        () => this.presents.map((present) => present.name),
+        () => this.presents.find((present) => present.id === this.editingPresentId)?.name,
+      ),
     ]],
     description: ['', [
       Validators.required,
       Validators.maxLength(2000),
-      Validators.pattern(/.*\S.*/),
+      notBlank,
     ]],
     donorId: new FormControl<number | null>(null, { validators: [Validators.required] }),
     categoryId: new FormControl<number | null>(null, { validators: [Validators.required] }),
@@ -77,12 +81,13 @@ export class PresentManagement implements OnInit, OnDestroy {
       required: 'validation.required',
       minlength: 'validation.tooShort',
       maxlength: 'validation.tooLong',
-      pattern: 'validation.invalidFormat',
+      notBlank: 'validation.notBlank',
+      uniqueName: 'validation.uniqueName',
     },
     description: {
       required: 'validation.required',
       maxlength: 'validation.tooLong',
-      pattern: 'validation.invalidFormat',
+      notBlank: 'validation.notBlank',
     },
     donorId: { required: 'validation.required' },
     categoryId: { required: 'validation.required' },
@@ -408,6 +413,7 @@ export class PresentManagement implements OnInit, OnDestroy {
         } else {
           this.presents = response.data ?? [];
         }
+        this.presentForm.controls.name.updateValueAndValidity({ emitEvent: false });
         this.loadingPresents = false;
       },
       error: () => {
