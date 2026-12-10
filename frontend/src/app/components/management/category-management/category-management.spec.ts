@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { CategoryService } from '../../../services/categoryService/category-service';
 import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
 import { CategoryManagement } from './category-management';
@@ -43,6 +43,16 @@ describe('CategoryManagement', () => {
   it('shows Add Category for an empty list', () => {
     expect(fixture.nativeElement.querySelector('.management-header .primary-action')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.empty-state')).toBeTruthy();
+  });
+
+  it('renders the category HTTP error state under OnPush', () => {
+    categoryService.getAllCategories.and.returnValue(throwError(() => new Error('offline')));
+
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('Unable to load records.');
   });
 
   it('filters categories by name and clears the search', () => {

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { presentModel } from '../../../models/present';
 import { CategoryService } from '../../../services/categoryService/category-service';
 import { DonorService } from '../../../services/donorService/donor-service';
@@ -60,6 +60,16 @@ describe('PresentManagement', () => {
     expect(button).toBeTruthy();
     expect(button.textContent?.trim().length).toBeGreaterThan(0);
     expect(fixture.nativeElement.querySelector('.empty-state')).toBeTruthy();
+  });
+
+  it('renders the presents HTTP error state under OnPush', () => {
+    presentService.getAllPresents.and.returnValue(throwError(() => new Error('offline')));
+
+    component.loadPresents();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('Unable to load records.');
   });
 
   it('opens the add form in a modal', () => {

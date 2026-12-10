@@ -6,36 +6,36 @@
     <p>{{ 'payment.intro' | translate }}</p>
   </header>
 
-  @if (loading && !cards.length) {
+  @if (loading() && !cards().length) {
     <p class="purchase-state" role="status">{{ 'payment.loading' | translate }}</p>
   }
-  @if (loading && cards.length) {
+  @if (loading() && cards().length) {
     <p class="purchase-state purchase-refresh" role="status" aria-live="polite">
       {{ 'payment.refreshing' | translate }}
     </p>
   }
-  @if (errorMessage) {
+  @if (errorMessage()) {
     <div class="purchase-message purchase-error" role="alert">
-      <span>{{ errorMessage | translate }}</span>
-      @if (errorMessage === 'payment.loadFailed' || errorMessage === 'payment.refreshFailed') {
+      <span>{{ errorMessage() | translate }}</span>
+      @if (errorMessage() === 'payment.loadFailed' || errorMessage() === 'payment.refreshFailed') {
         <button
           type="button"
           class="secondary-action"
           (click)="loadUnpaidCards()"
-          [disabled]="loading || paying" pButton>
+          [disabled]="loading() || paying()" pButton>
           {{ 'payment.retry' | translate }}
         </button>
       }
     </div>
   }
-  @if (successMessage) {
+  @if (successMessage()) {
     <div class="purchase-message purchase-success" role="status">
-      <span>{{ successMessage | translate }}</span>
+      <span>{{ successMessage() | translate }}</span>
       <a routerLink="/personal-area">{{ 'payment.viewAccount' | translate }}</a>
     </div>
   }
 
-  @if (!loading && !cards.length && !errorMessage && !successMessage) {
+  @if (!loading() && !cards().length && !errorMessage() && !successMessage()) {
     <section class="purchase-empty info-card">
       <h2>{{ 'payment.emptyTitle' | translate }}</h2>
       <p>{{ 'payment.empty' | translate }}</p>
@@ -43,14 +43,14 @@
     </section>
   }
 
-  @if (cards.length) {
-    <section class="checkout-card info-card" [attr.aria-busy]="loading || paying">
+  @if (cards().length) {
+    <section class="checkout-card info-card" [attr.aria-busy]="loading() || paying()">
       <div class="checkout-card-heading">
         <h2>{{ 'payment.items' | translate }}</h2>
         <a routerLink="/card">{{ 'payment.editSelection' | translate }}</a>
       </div>
       <ul class="checkout-list">
-        @for (group of checkoutGroups; track group.presentId) {
+        @for (group of checkoutGroups(); track group.presentId) {
           <li>
         <div>
           <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
@@ -71,13 +71,13 @@
         }
       </ul>
 
-      @if (canPay) {
+      @if (canPay()) {
         <div class="checkout-total">
           <span>{{ 'payment.amountDue' | translate }}</span>
-          <strong>{{ amountDue | localizedCurrency:'ILS' }}</strong>
+          <strong>{{ amountDue() | localizedCurrency:'ILS' }}</strong>
         </div>
       }
-      @if (!canPay) {
+      @if (!canPay()) {
         <p class="payment-warning" role="alert">{{ 'payment.amountUnavailable' | translate }}</p>
       }
       @if (!developmentPaymentsEnabled) {
@@ -162,9 +162,9 @@
       <button
         class="pay-action"
         type="submit"
-        [disabled]="loading || paying"
-        [attr.aria-busy]="paying" pButton>
-        {{ paying ? ('payment.processing' | translate) : ('payment.pay' | translate) }}
+        [disabled]="loading() || paying()"
+        [attr.aria-busy]="paying()" pButton>
+        {{ paying() ? ('payment.processing' | translate) : ('payment.pay' | translate) }}
       </button>
         </form>
       }

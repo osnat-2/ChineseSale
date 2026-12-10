@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/authService/auth-service';
@@ -8,6 +8,7 @@ import { AuthService } from '../../services/authService/auth-service';
   imports: [RouterLink, TranslatePipe],
   templateUrl: './home.html',
   styleUrl: './home.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home {
   private readonly auth = inject(AuthService);

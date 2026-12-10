@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { RoleService } from '../../../services/roleService/role-service';
 import { roleModel } from '../../../models/role';
 import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
@@ -44,6 +44,16 @@ describe('RoleManagement', () => {
   it('shows Add Role for an empty list', () => {
     expect(fixture.nativeElement.querySelector('.management-header .primary-action')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.empty-state')).toBeTruthy();
+  });
+
+  it('renders the roles HTTP error state under OnPush', () => {
+    roleService.getAllRoles.and.returnValue(throwError(() => new Error('offline')));
+
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('Unable to load records.');
   });
 
   it('filters roles by name or description and clears the search', () => {

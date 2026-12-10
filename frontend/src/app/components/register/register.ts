@@ -1,4 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import {
   FormControl,
   FormGroup,
@@ -34,9 +36,10 @@ type RegisterFormControls = {
   styleUrl: '../auth.scss',
 })
 export class Register {
-  userService: UserService = inject(UserService);
-  router: Router = inject(Router);
-  route: ActivatedRoute = inject(ActivatedRoute);
+  private readonly userService = inject(UserService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   readonly registerForm: FormGroup<RegisterFormControls> = this.formBuilder.group({
@@ -70,16 +73,21 @@ export class Register {
       minlength: 'auth.passwordMinLength',
     },
   };
-  errorMessage: string = '';
-  successMessage: string = '';
-  isSubmitting: boolean = false;
+  readonly errorMessage = signal('');
+  readonly successMessage = signal('');
+  readonly isSubmitting = signal(false);
   readonly passwordMinLength = PASSWORD_MIN_LENGTH;
   readonly phoneMinLength = PHONE_MIN_LENGTH;
   readonly phoneMaxLength = PHONE_MAX_LENGTH;
   readonly phonePattern = PHONE_PATTERN;
 
+  readonly returnUrl = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('returnUrl'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('returnUrl') }
+  );
+
   register(submitEvent?: Event): void {
-    if (this.isSubmitting) {
+    if (this.isSubmitting()) {
       return;
     }
 
@@ -88,38 +96,40 @@ export class Register {
       if (submitEvent) {
         focusFirstInvalidControl(this.registerForm, submitEvent);
       }
-      this.errorMessage = 'auth.invalidForm';
+      this.errorMessage.set('auth.invalidForm');
       return;
     }
 
-    this.errorMessage = '';
-    this.successMessage = '';
-    this.isSubmitting = true;
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    this.isSubmitting.set(true);
     // Disable the form group in TypeScript while registration is pending.
     this.registerForm.disable({ emitEvent: false });
 
     const user: userDtoModel = this.registerForm.getRawValue();
-    this.userService.register(user).subscribe({
+    this.userService.register(user).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
-        this.isSubmitting = false;
+        this.isSubmitting.set(false);
         this.registerForm.enable({ emitEvent: false });
         if (response.success !== true) {
-          this.errorMessage =
-            this.getRegisterErrorMessage(readApiResponseMessage(response)?.message ?? null) ?? 'auth.registerFailed';
+          this.errorMessage.set(
+            this.getRegisterErrorMessage(readApiResponseMessage(response)?.message ?? null) ?? 'auth.registerFailed'
+          );
           return;
         }
-        this.successMessage = hasApiResponseMessage(response) ? '' : 'auth.registerSuccess';
+        this.successMessage.set(hasApiResponseMessage(response) ? '' : 'auth.registerSuccess');
         setTimeout(() => {
           void this.router.navigate(['/login'], {
-            queryParams: this.returnUrl ? { returnUrl: this.returnUrl } : undefined,
+            queryParams: this.returnUrl() ? { returnUrl: this.returnUrl() } : undefined,
           });
         }, 2000);
       },
       error: (error: unknown) => {
-        this.isSubmitting = false;
+        this.isSubmitting.set(false);
         this.registerForm.enable({ emitEvent: false });
-        this.errorMessage =
-          this.getRegisterErrorMessage(readHttpErrorMessage(error)) ?? 'auth.registerTryAgain';
+        this.errorMessage.set(
+          this.getRegisterErrorMessage(readHttpErrorMessage(error)) ?? 'auth.registerTryAgain'
+        );
       },
     });
   }
@@ -128,10 +138,6 @@ togglePasswordVisibility(): void {
     if (passwordInput) {
 
     }
-  }
-
-  get returnUrl(): string | null {
-    return this.route.snapshot.queryParamMap.get('returnUrl');
   }
 
   private getRegisterErrorMessage(message: string | null): string | null {
@@ -145,8 +151,8 @@ togglePasswordVisibility(): void {
   }
   clearForm(): void {
     this.registerForm.reset();
-    this.errorMessage = '';
-    this.successMessage = '';
+    this.errorMessage.set('');
+    this.successMessage.set('');
   }
   ngOnInit(): void {
     this.clearForm();

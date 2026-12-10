@@ -99,23 +99,33 @@ describe('WinnerManagement', () => {
     expect(fixture.nativeElement.textContent).toContain('There is no open lottery.');
   });
 
+  it('renders the open-lottery HTTP error state under OnPush', () => {
+    lotteryService.getOpenLottery.and.returnValue(throwError(() => new Error('offline')));
+
+    component.loadOpenLottery();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('Lottery availability could not be checked.');
+  });
+
   it('opens lottery create and edit forms only when the corresponding action is allowed', () => {
     component.openAddLottery();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
 
     component.closeLotteryForm();
-    component.lotteries = [makeLottery(4)];
-    component.selectedLotteryId = 4;
-    component.openLottery = makeOpenLottery(4);
+    component.lotteries.set([makeLottery(4)]);
+    component.lotterySelectorForm.controls.lotteryId.setValue(4);
+    component.openLottery.set(makeOpenLottery(4));
     component.openEditLottery();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#lottery-form-title')?.textContent).toContain('Update lottery date');
-    component.editingLotteryId = null;
-    component.openLottery = makeOpenLottery(null);
+    component.editingLotteryId.set(null);
+    component.openLottery.set(makeOpenLottery(null));
     component.openEditLottery();
-    expect(component.editingLotteryId).toBeNull();
+    expect(component.editingLotteryId()).toBeNull();
   });
 
   it('creates an annual lottery and refreshes the open-lottery status', () => {
@@ -125,21 +135,21 @@ describe('WinnerManagement', () => {
     lotteryService.getOpenLottery.and.returnValue(of(makeOpenLottery(9)));
 
     component.openAddLottery();
-    component.lotteryDate = '2026-11-01';
+    component.lotteryDateForm.controls.time.setValue('2026-11-01');
     component.saveLottery();
     fixture.detectChanges();
 
     expect(lotteryService.addLottery).toHaveBeenCalledWith({ time: '2026-11-01' });
-    expect(component.selectedLotteryId).toBe(9);
-    expect(component.isSelectedOpenLottery).toBeTrue();
+    expect(component.selectedLotteryId()).toBe(9);
+    expect(component.isSelectedOpenLottery()).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('Annual lottery created.');
   });
 
   it('renders winners from the selected lottery-present snapshot without current present metadata', () => {
-    component.presents = [makePresent(10)];
-    component.lotteries = [makeLottery(3), makeLottery(4, '2025-11-01')];
-    component.selectedLotteryId = 3;
-    component.latestWinners = makeWinnerResults(3, 80, '2026-11-01', ['Ari Cohen']);
+    component.presents.set([makePresent(10)]);
+    component.lotteries.set([makeLottery(3), makeLottery(4, '2025-11-01')]);
+    component.lotterySelectorForm.controls.lotteryId.setValue(3);
+    component.latestWinners.set(makeWinnerResults(3, 80, '2026-11-01', ['Ari Cohen']));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.present-list')?.textContent).toContain('Books');
@@ -150,9 +160,9 @@ describe('WinnerManagement', () => {
 
   it('draws the selected open lottery once, then reloads snapshot results', () => {
     const lottery = makeLottery(3);
-    component.lotteries = [lottery];
-    component.selectedLotteryId = lottery.id;
-    component.openLottery = makeOpenLottery(3);
+    component.lotteries.set([lottery]);
+    component.lotterySelectorForm.controls.lotteryId.setValue(lottery.id);
+    component.openLottery.set(makeOpenLottery(3));
     const drawResult: LotteryDrawResultModel = {
       lotteryId: 3,
       year: 2026,
@@ -180,17 +190,17 @@ describe('WinnerManagement', () => {
 
     expect(lotteryService.drawOpenLottery).toHaveBeenCalledTimes(1);
     expect(winnerService.getResults).toHaveBeenCalledTimes(2);
-    expect(component.latestWinners).toHaveSize(2);
+    expect(component.latestWinners()).toHaveSize(2);
     expect(fixture.nativeElement.querySelector('.winner-result')?.textContent).toContain('Ari Cohen');
-    expect(component.lotteries[0].isMadeOut).toBeTrue();
+    expect(component.lotteries()[0].isMadeOut).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('All active presents were processed and the results were saved.');
     expect(fixture.nativeElement.querySelector('app-management-dialog [role="alertdialog"]')).toBeNull();
   });
 
   it('does not draw when no lottery is open', () => {
-    component.lotteries = [makeLottery(3)];
-    component.selectedLotteryId = 3;
-    component.openLottery = makeOpenLottery(null);
+    component.lotteries.set([makeLottery(3)]);
+    component.lotterySelectorForm.controls.lotteryId.setValue(3);
+    component.openLottery.set(makeOpenLottery(null));
     component.processLottery();
 
     expect(lotteryService.drawOpenLottery).not.toHaveBeenCalled();
@@ -201,10 +211,12 @@ describe('WinnerManagement', () => {
       error: { message: 'Another open lottery already exists.' },
     })));
     component.openAddLottery();
-    component.lotteryDate = '2026-11-01';
+    component.lotteryDateForm.controls.time.setValue('2026-11-01');
     component.saveLottery();
+    fixture.detectChanges();
 
-    expect(component.actionError).toBe('Another open lottery already exists.');
+    expect(component.actionError()).toBe('Another open lottery already exists.');
+    expect(fixture.nativeElement.textContent).toContain('Another open lottery already exists.');
   });
 
   it('rejects impossible dates through the typed lottery date form', () => {
@@ -215,6 +227,6 @@ describe('WinnerManagement', () => {
 
     expect(lotteryService.addLottery).not.toHaveBeenCalled();
     expect(component.lotteryDateForm.controls.time.touched).toBeTrue();
-    expect(component.actionError).toBe('lottery.dateRequired');
+    expect(component.actionError()).toBe('lottery.dateRequired');
   });
 });

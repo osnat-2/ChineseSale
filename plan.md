@@ -1140,3 +1140,17 @@ Validation:
 - Angular development build passed: `npx ng build --configuration development`.
 - Focused management-state, five management component, directive, and image-consumer specs passed: 108/108.
 - `git diff --check` passed.
+
+## Signals, OnPush, and Signal Component APIs (2026-12-10)
+
+**Status:** Implemented after explicit approval and validated.
+
+- Migrated mutable template state to signals and derived state to computed values across the approved Angular views; applied OnPush to the requested smart components and added teardown to subscriptions.
+- Migrated Search and ManagementDialog inputs/outputs to signal-based component APIs. Added DOM assertions for HTTP-driven success and error states under OnPush, including Payment.
+- Donor management remained explicitly excluded and unmodified. No backend behavior or API contracts changed.
+
+### Validation
+
+- Full Angular test suite: 272 passed, 0 failed.
+- Production Angular build passed. Existing budget warnings remain for the initial bundle (788.60 kB vs 500 kB) and Catalog/Personal Area component styles.
+- `git diff --check` passed.

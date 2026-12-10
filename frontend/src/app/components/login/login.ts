@@ -1,4 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import {
   FormControl,
   FormGroup,
@@ -33,11 +35,12 @@ type LoginFormControls = {
   styleUrl: '../auth.scss',
 })
 export class Login {
-  userService: UserService = inject(UserService);
-  router: Router = inject(Router);
-  route: ActivatedRoute = inject(ActivatedRoute);
+  private readonly userService = inject(UserService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(NonNullableFormBuilder);
-  authService: AuthService = inject(AuthService);
+  private readonly authService = inject(AuthService);
 
   readonly loginForm: FormGroup<LoginFormControls> = this.formBuilder.group({
     email: ['', [Validators.required, Validators.email]],
@@ -51,16 +54,16 @@ export class Login {
     required: 'auth.passwordRequired',
     minlength: 'auth.passwordMinLength',
   };
-  errorMessage: string = '';
-  errorMessageParams: Record<string, string | number> = {};
-  isLoading: boolean = false;
-
-  get returnUrl(): string | null {
-    return this.route.snapshot.queryParamMap.get('returnUrl');
-  }
+  readonly errorMessage = signal('');
+  readonly errorMessageParams = signal<Record<string, string | number>>({});
+  readonly isLoading = signal(false);
+  readonly returnUrl = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('returnUrl'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('returnUrl') }
+  );
 
   login(submitEvent?: Event): void {
-    if (this.isLoading) {
+    if (this.isLoading()) {
       return;
     }
 
@@ -69,56 +72,57 @@ export class Login {
       if (submitEvent) {
         focusFirstInvalidControl(this.loginForm, submitEvent);
       }
-      this.errorMessage = 'auth.invalidForm';
+      this.errorMessage.set('auth.invalidForm');
       return;
     }
 
-    this.errorMessage = '';
-    this.errorMessageParams = {};
-    this.isLoading = true;
+    this.errorMessage.set('');
+    this.errorMessageParams.set({});
+    this.isLoading.set(true);
     // Disable the group in TypeScript while the request is pending instead of binding disabled in the template.
     this.loginForm.disable({ emitEvent: false });
 
     const { email, password } = this.loginForm.getRawValue();
-    this.userService.login({ email, password }).subscribe({
+    this.userService.login({ email, password }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
-        this.isLoading = false;
+        this.isLoading.set(false);
         this.loginForm.enable({ emitEvent: false });
         if (response.success !== true || typeof response.message !== 'string') {
           this.authService.clearToken();
-          this.errorMessage = 'auth.loginFailed';
+          this.errorMessage.set('auth.loginFailed');
           return;
         }
         this.authService.setToken(response.message);
         if (!this.authService.isAuthenticated()) {
           this.authService.clearToken();
-          this.errorMessage = 'auth.invalidToken';
+          this.errorMessage.set('auth.invalidToken');
           return;
         }
         const defaultUrl = this.getDefaultUrl();
         if (!defaultUrl) {
           return;
         }
-        const returnUrl = this.getSafeReturnUrl(this.returnUrl);
+        const returnUrl = this.getSafeReturnUrl(this.returnUrl());
         void this.router.navigateByUrl(returnUrl ?? defaultUrl);
       },
       error: (error: unknown) => {
-        this.isLoading = false;
+        this.isLoading.set(false);
         this.loginForm.enable({ emitEvent: false });
         this.authService.clearToken();
         if (error instanceof HttpErrorResponse && error.status === 429) {
           const retryAfter = this.getRetryAfterSeconds(error);
-          this.errorMessage = retryAfter === null
+          this.errorMessage.set(retryAfter === null
             ? 'auth.tooManyAttempts'
-            : 'auth.tooManyAttemptsWithRetry';
-          this.errorMessageParams = retryAfter === null ? {} : { seconds: retryAfter };
+            : 'auth.tooManyAttemptsWithRetry');
+          this.errorMessageParams.set(retryAfter === null ? {} : { seconds: retryAfter });
           return;
         }
 
-        this.errorMessage =
+        this.errorMessage.set(
           error instanceof HttpErrorResponse && error.status === 401
             ? 'auth.invalidCredentials'
-            : 'auth.loginTryAgain';
+            : 'auth.loginTryAgain'
+        );
       },
     });
   }
@@ -135,7 +139,7 @@ export class Login {
     }
 
     this.authService.clearToken();
-    this.errorMessage = 'auth.unsupportedRole';
+    this.errorMessage.set('auth.unsupportedRole');
     return null;
   }
 

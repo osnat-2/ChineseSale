@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { winnerResultModel } from '../../models/winner';
 import { readHttpErrorMessage } from '../../models/api-message';
@@ -20,17 +21,19 @@ interface WinnerGroup {
   imports: [TranslatePipe, PresentImageUrlPipe, AppImageFallbackDirective],
   templateUrl: './winners.html',
   styleUrl: './winners.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Winners implements OnInit {
   private readonly winnerService = inject(WinnerService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  results: winnerResultModel[] = [];
-  loading = true;
-  errorMessage = '';
+  readonly results = signal<winnerResultModel[]>([]);
+  readonly loading = signal(true);
+  readonly errorMessage = signal('');
 
-  get winnerGroups(): WinnerGroup[] {
+  readonly winnerGroups = computed<WinnerGroup[]>(() => {
     const groups = new Map<string, WinnerGroup>();
-    for (const result of this.results) {
+    for (const result of this.results()) {
       const key = String(result.lotteryPresentId);
       const group = groups.get(key);
       if (group) {
@@ -51,27 +54,27 @@ export class Winners implements OnInit {
       right.year - left.year ||
       left.presentName.localeCompare(right.presentName)
     );
-  }
+  });
 
   ngOnInit(): void {
     this.loadResults();
   }
   private loadResults(): void {
-    this.loading = true;
-    this.errorMessage = '';
-    this.winnerService.getResults().subscribe({
+    this.loading.set(true);
+    this.errorMessage.set('');
+    this.winnerService.getResults().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
-          this.errorMessage = readHttpErrorMessage(response) ?? 'winners.loadFailed';
-          this.results = [];
+          this.errorMessage.set(readHttpErrorMessage(response) ?? 'winners.loadFailed');
+          this.results.set([]);
         } else {
-          this.results = response.data ?? [];
+          this.results.set(response.data ?? []);
         }
-        this.loading = false;
+        this.loading.set(false);
       },
       error: (error: unknown) => {
-        this.errorMessage = readHttpErrorMessage(error) ?? 'winners.loadFailed';
-        this.loading = false;
+        this.errorMessage.set(readHttpErrorMessage(error) ?? 'winners.loadFailed');
+        this.loading.set(false);
       },
     });
   }

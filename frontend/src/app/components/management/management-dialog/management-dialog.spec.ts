@@ -63,12 +63,12 @@ describe('ManagementDialogComponent', () => {
       .componentInstance as ManagementDialogComponent;
     button.click();
     fixture.detectChanges();
-    expect(dialogComponent.dialogVisible).toBeFalse();
+    expect(dialogComponent.dialogVisible()).toBeFalse();
     await fixture.whenRenderingDone();
     expect(host.dismissed).toBe(true);
 
     host.dismissed = false;
-    dialogComponent.dialogVisible = true;
+    dialogComponent.dialogVisible.set(true);
     fixture.detectChanges();
     await fixture.whenRenderingDone();
     const dialog = fixture.nativeElement.querySelector('.management-modal') as HTMLElement;

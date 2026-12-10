@@ -76,6 +76,15 @@ describe('PurchasesManagement', () => {
     expect(content).toContain('No purchase records are available yet.');
   });
 
+  it('renders the card-list HTTP error under OnPush', () => {
+    cardService.getAllCardsForAdmin.and.returnValue(throwError(() => new Error('offline')));
+
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
+  });
+
   it('renders cards and computes per-buyer ticket, total, and mixed payment summaries', () => {
     const component = fixture.componentInstance;
     component.cards.set([

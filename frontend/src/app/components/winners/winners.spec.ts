@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { HttpService } from '../../services/httpService/http-service';
 import { WinnerService } from '../../services/winnerService/winner-service';
 import { Winners } from './winners';
@@ -66,5 +66,15 @@ describe('Winners', () => {
     expect(fixture.nativeElement.querySelector('.winner-card')?.textContent).toContain('Maya Levi');
     expect(fixture.nativeElement.querySelector('.winner-card img')?.getAttribute('src'))
       .toBe('assets/present-placeholder.svg');
+  });
+
+  it('renders the HTTP error state after an OnPush response fails', () => {
+    winnerService.getResults.and.returnValue(throwError(() => new Error('offline')));
+
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('Unable to load winner results.');
   });
 });

@@ -5,18 +5,18 @@
     <p class="intro">{{ 'winners.intro' | translate }}</p>
   </header>
 
-  @if (loading) {
+  @if (loading()) {
     <p class="state-message" role="status">{{ 'winners.loading' | translate }}</p>
   }
-  @if (errorMessage) {
-    <p class="state-message error" role="alert">{{ errorMessage | translate }}</p>
+  @if (errorMessage()) {
+    <p class="state-message error" role="alert">{{ errorMessage() | translate }}</p>
   }
-  @if (!loading && !errorMessage && winnerGroups.length === 0) {
+  @if (!loading() && !errorMessage() && winnerGroups().length === 0) {
     <p class="state-message empty-state">{{ 'winners.empty' | translate }}</p>
   }
-  @if (!loading && !errorMessage && winnerGroups.length > 0) {
+  @if (!loading() && !errorMessage() && winnerGroups().length > 0) {
     <div class="winner-grid">
-      @for (group of winnerGroups; track group.key) {
+      @for (group of winnerGroups(); track group.key) {
         <article class="winner-card">
           <img
             [src]="(group.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"

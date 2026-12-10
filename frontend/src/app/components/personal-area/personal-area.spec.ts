@@ -234,7 +234,7 @@ describe('PersonalArea', () => {
     component.loadOpenLottery();
     fixture.detectChanges();
 
-    expect(component.canPurchase).toBeFalse();
+    expect(component.canPurchase()).toBeFalse();
     expect((fixture.nativeElement.querySelector(
       '.personal-card-quantity button:last-child'
     ) as HTMLButtonElement).disabled).toBeTrue();
@@ -298,7 +298,7 @@ describe('PersonalArea', () => {
       '.personal-card-quantity button'
     ) as NodeListOf<HTMLButtonElement>;
 
-    expect(component.cardMutationInProgress).toBeTrue();
+    expect(component.cardMutationInProgress()).toBeTrue();
     expect(Array.from(buttons).every((button) => button.disabled)).toBeTrue();
     expect(fixture.nativeElement.querySelector('.personal-card-quantity')?.getAttribute('aria-busy'))
       .toBe('true');
@@ -307,7 +307,7 @@ describe('PersonalArea', () => {
     pendingResponse.complete();
     fixture.detectChanges();
 
-    expect(component.cardMutationInProgress).toBeFalse();
+    expect(component.cardMutationInProgress()).toBeFalse();
   });
 
   it('shows mutation errors and refreshes card state to reconcile the UI', () => {
@@ -451,7 +451,7 @@ describe('PersonalArea', () => {
       email: 'ada.lovelace@example.com',
       phone: '123456789'
     });
-    expect(component.profile.name).toBe('Ada Lovelace');
+    expect(component.profile().name).toBe('Ada Lovelace');
     expect(fixture.nativeElement.textContent).toContain('Your profile was updated.');
   });
 
@@ -475,7 +475,7 @@ describe('PersonalArea', () => {
     expect(fixture.nativeElement.querySelectorAll('.profile-edit-form .field-error').length).toBe(3);
     expect(userService.updateMyProfile).not.toHaveBeenCalled();
 
-    component.profileSaving = true;
+    component.profileSaving.set(true);
     fixture.detectChanges();
     expect(submitButton.disabled).toBeTrue();
   });

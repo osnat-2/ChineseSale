@@ -67,12 +67,12 @@ describe('Catalog', () => {
   afterEach(() => window.localStorage.removeItem('chinese-sale-language'));
 
   it('shows the empty state when the API returns no active presents', () => {
-    expect(component.presents).toEqual([]);
+    expect(component.presents()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('There are no active presents right now.');
   });
 
   it('shows the API category name or a clear fallback on present cards', () => {
-    component.presents = [{ ...createPresent(1), categoryName: 'Books' }, createPresent(2)];
+    component.presents.set([{ ...createPresent(1), categoryName: 'Books' }, createPresent(2)]);
     fixture.detectChanges();
 
     const cards = fixture.nativeElement.querySelectorAll('.present-card');
@@ -81,7 +81,7 @@ describe('Catalog', () => {
   });
 
   it('uses the available placeholder when a present image fails to load', () => {
-    component.presents = [createPresent(1)];
+    component.presents.set([createPresent(1)]);
     fixture.detectChanges();
 
     const image = fixture.nativeElement.querySelector('.present-card img') as HTMLImageElement;
@@ -100,7 +100,7 @@ describe('Catalog', () => {
     component.loadPresents();
     fixture.detectChanges();
 
-    expect(component.presents).toEqual([present]);
+    expect(component.presents()).toEqual([present]);
     expect(fixture.nativeElement.querySelector('.present-card')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain(
       'Unable to update the catalog. Your previous results are still shown.'
@@ -109,7 +109,7 @@ describe('Catalog', () => {
   });
 
   it('distinguishes an empty catalog from filters with no matches and can clear filters', () => {
-    component.search = 'missing';
+    component.search.set('missing');
     component.loadPresents();
     fixture.detectChanges();
 
@@ -118,14 +118,14 @@ describe('Catalog', () => {
     component.clearFilters();
     fixture.detectChanges();
 
-    expect(component.search).toBe('');
-    expect(component.categoryId).toBe('');
+    expect(component.search()).toBe('');
+    expect(component.categoryId()).toBe('');
     expect(fixture.nativeElement.textContent).toContain('There are no active presents right now.');
   });
 
   it('keeps category and sort filters on the API request while search stays client-side', () => {
-    component.search = '  handmade  ';
-    component.categoryId = '2';
+    component.search.set('  handmade  ');
+    component.categoryId.set('2');
     component.filterForm.setValue({ sortBy: 'price', sortDirection: 'desc' });
 
     component.loadPresents();
@@ -144,13 +144,13 @@ describe('Catalog', () => {
       success: true,
       data: [present, otherPresent],
     }));
-    component.categories = [];
-    component.search = 'HOME';
+    component.categories.set([]);
+    component.search.set('HOME');
 
     component.loadPresents();
     fixture.detectChanges();
 
-    expect(component.filteredPresents).toEqual([otherPresent]);
+    expect(component.filteredPresents()).toEqual([otherPresent]);
     expect(fixture.nativeElement.querySelectorAll('.present-card').length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('Present 2');
     expect(fixture.nativeElement.textContent).toContain('Home goods');
@@ -177,13 +177,13 @@ describe('Catalog', () => {
     component.applyFilters();
     fixture.detectChanges();
 
-    expect(component.search).toBe('handmade');
-    expect(component.filteredPresents).toEqual([otherPresent]);
+    expect(component.search()).toBe('handmade');
+    expect(component.filteredPresents()).toEqual([otherPresent]);
   });
 
   it('clears only the search query and reapplies the other selected filters', () => {
-    component.search = 'handmade';
-    component.categoryId = '2';
+    component.search.set('handmade');
+    component.categoryId.set('2');
     component.filterForm.setValue({ sortBy: 'price', sortDirection: 'desc' });
     fixture.detectChanges();
 
@@ -196,8 +196,8 @@ describe('Catalog', () => {
     clearSearchButton.click();
     fixture.detectChanges();
 
-    expect(component.search).toBe('');
-    expect(component.categoryId).toBe('2');
+    expect(component.search()).toBe('');
+    expect(component.categoryId()).toBe('2');
     expect(component.filterForm.controls.sortBy.value).toBe('price');
     expect(component.filterForm.controls.sortDirection.value).toBe('desc');
     expect(presentService.getAllPresents).toHaveBeenCalledWith({
@@ -220,7 +220,7 @@ describe('Catalog', () => {
     (fixture.nativeElement.querySelector('.state-warning button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(component.categoryErrorMessage).toBe('');
+    expect(component.categoryErrorMessage()).toBe('');
     expect(fixture.nativeElement.querySelector('.state-warning')).toBeNull();
   });
 
@@ -269,7 +269,7 @@ describe('Catalog', () => {
     component.loadPresents();
     fixture.detectChanges();
 
-    expect(component.canPurchase).toBeFalse();
+    expect(component.canPurchase()).toBeFalse();
     expect((fixture.nativeElement.querySelector('button.add-to-basket') as HTMLButtonElement).disabled)
       .toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('No lottery is open for ticket purchases right now.');
@@ -318,7 +318,7 @@ describe('Catalog', () => {
     fixture.detectChanges();
 
     expect(cardService.addCard).toHaveBeenCalledWith({ presentId: 7, quantity: 1 });
-    expect(component.addCardSuccessMessage).toBe('');
+    expect(component.addCardSuccessMessage()).toBe('');
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 

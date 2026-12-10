@@ -3,23 +3,23 @@
     <h1 class="auth-title">{{ 'auth.registerTitle' | translate }}</h1>
 
     <!-- Error Message -->
-    @if (errorMessage) {
+    @if (errorMessage()) {
       <div class="auth-alert auth-alert-error" role="alert">
         <span class="auth-alert-icon">⚠</span>
-        <p class="auth-alert-text">{{ errorMessage | translate }}</p>
+        <p class="auth-alert-text">{{ errorMessage() | translate }}</p>
       </div>
     }
 
     <!-- Success Message -->
-    @if (successMessage) {
+    @if (successMessage()) {
       <div class="auth-alert auth-alert-success" role="status">
         <span class="auth-alert-icon">✓</span>
-        <p class="auth-alert-text">{{ successMessage | translate }}</p>
+        <p class="auth-alert-text">{{ successMessage() | translate }}</p>
       </div>
     }
 
     <!-- Register Form -->
-    <form [formGroup]="registerForm" (ngSubmit)="register($event)" class="auth-form" [attr.aria-busy]="isSubmitting">
+    <form [formGroup]="registerForm" (ngSubmit)="register($event)" class="auth-form" [attr.aria-busy]="isSubmitting()">
       <!-- Name Field -->
       <div class="form-group">
         <label for="name" class="form-label">{{ 'auth.fullName' | translate }}</label>
@@ -101,8 +101,8 @@
       <button
         type="submit"
         class="auth-submit"
-        [disabled]="isSubmitting" pButton>
-        {{ isSubmitting ? ('auth.registering' | translate) : ('auth.registerTitle' | translate) }}
+        [disabled]="isSubmitting()" pButton>
+        {{ isSubmitting() ? ('auth.registering' | translate) : ('auth.registerTitle' | translate) }}
       </button>
     </form>
 
@@ -110,7 +110,7 @@
     <div class="auth-footer">
       <p class="footer-text">
         {{ 'auth.hasAccount' | translate }}
-        <a routerLink="/login" [queryParams]="returnUrl ? { returnUrl: returnUrl } : null" class="auth-link">{{ 'auth.loginLink' | translate }}</a>
+        <a routerLink="/login" [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : null" class="auth-link">{{ 'auth.loginLink' | translate }}</a>
       </p>
     </div>
   </div>

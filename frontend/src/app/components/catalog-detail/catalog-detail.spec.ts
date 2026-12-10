@@ -71,8 +71,8 @@ describe('CatalogDetail', () => {
   it('reports an invalid detail id without requesting the API', () => {
     routeSnapshot.paramMap = convertToParamMap({ id: 'invalid' });
     fixture.detectChanges();
-    expect(component.loading).toBe(false);
-    expect(component.errorMessage).toBe('detail.notFound');
+    expect(component.loading()).toBe(false);
+    expect(component.errorMessage()).toBe('detail.notFound');
     expect(fixture.nativeElement.textContent).toContain('This present could not be found.');
     expect(presentService.getPresentById).not.toHaveBeenCalled();
 
@@ -92,7 +92,7 @@ describe('CatalogDetail', () => {
     (fixture.nativeElement.querySelector('.state-error button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(component.present?.id).toBe(7);
+    expect(component.present()?.id).toBe(7);
     expect(fixture.nativeElement.querySelector('.state-error')).toBeNull();
   });
 
@@ -108,7 +108,7 @@ describe('CatalogDetail', () => {
     fixture.detectChanges();
 
     expect(cardService.addCard).toHaveBeenCalledWith({ presentId: 7, quantity: 3 });
-    expect(component.addSuccessMessage).toBe('');
+    expect(component.addSuccessMessage()).toBe('');
   });
 
   it('does not show the purchase action to anonymous visitors', () => {
@@ -124,7 +124,7 @@ describe('CatalogDetail', () => {
     fixture.detectChanges();
     showPresent();
 
-    expect(component.canPurchase).toBeFalse();
+    expect(component.canPurchase()).toBeFalse();
     expect((fixture.nativeElement.querySelector('.detail-purchase > button') as HTMLButtonElement).disabled)
       .toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('No lottery is open for ticket purchases right now.');
@@ -203,9 +203,9 @@ describe('CatalogDetail', () => {
   });
 
   function showPresent(): void {
-    component.present = createPresent();
-    component.loading = false;
-    component.errorMessage = '';
+    component.present.set(createPresent());
+    component.loading.set(false);
+    component.errorMessage.set('');
     fixture.detectChanges();
   }
 });

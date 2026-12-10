@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PrimeUiModule } from '../../prime-ui.module';
 import {
   AbstractControl,
@@ -45,14 +46,15 @@ type PaymentFormControls = {
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PrimeUiModule, FormFieldError],
   templateUrl: './payment.html',
   styleUrl: './payment.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Payment implements OnInit {
-  cards: cardModel[] = [];
+  readonly cards = signal<cardModel[]>([]);
   readonly developmentPaymentsEnabled = environment.developmentPaymentsEnabled;
-  loading = true;
-  paying = false;
-  errorMessage = '';
-  successMessage = '';
+  readonly loading = signal(true);
+  readonly paying = signal(false);
+  readonly errorMessage = signal('');
+  readonly successMessage = signal('');
   private readonly formBuilder = inject(NonNullableFormBuilder);
   // Keep the form non-nullable while preserving the card-specific checks on their individual controls.
   readonly paymentForm: FormGroup<PaymentFormControls> = this.formBuilder.group({
@@ -93,28 +95,30 @@ export class Payment implements OnInit {
     },
   };
   private readonly cardService = inject(CardService);
+  private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
     this.loadUnpaidCards();
   }
 
-  get amountDue(): number {
-    return this.cards.reduce((total, card) => total + card.unitPrice, 0);
-  }
+  readonly amountDue = computed(() =>
+    this.cards().reduce((total, card) => total + card.unitPrice, 0)
+  );
 
-  get canPay(): boolean {
-    return this.cards.length > 0 &&
-      this.cards.every((card) =>
+  readonly canPay = computed(() => {
+    const cards = this.cards();
+    return cards.length > 0 &&
+      cards.every((card) =>
         Number.isSafeInteger(card.unitPrice) &&
         card.unitPrice >= 0
       ) &&
-      Number.isSafeInteger(this.amountDue);
-  }
+      Number.isSafeInteger(this.amountDue());
+  });
 
-  get checkoutGroups(): CheckoutGroup[] {
+  readonly checkoutGroups = computed<CheckoutGroup[]>(() => {
     const groups = new Map<number, CheckoutGroup>();
 
-    for (const card of this.cards) {
+    for (const card of this.cards()) {
       const price = card.unitPrice;
       const validPrice = typeof price === 'number' && Number.isSafeInteger(price) && price >= 0;
       const group = groups.get(card.presentId);
@@ -143,10 +147,10 @@ export class Payment implements OnInit {
     }
 
     return Array.from(groups.values());
-  }
+  });
 
   pay(submitEvent?: Event): void {
-    if (!this.developmentPaymentsEnabled || this.loading || this.paying) return;
+    if (!this.developmentPaymentsEnabled || this.loading() || this.paying()) return;
     this.paymentForm.markAllAsTouched();
     if (this.paymentForm.invalid) {
       if (submitEvent) {
@@ -154,62 +158,63 @@ export class Payment implements OnInit {
       }
       return;
     }
-    if (!this.canPay) {
-      this.errorMessage = 'payment.amountUnavailable';
+    if (!this.canPay()) {
+      this.errorMessage.set('payment.amountUnavailable');
       return;
     }
 
     const form = this.paymentForm.getRawValue();
     const [year, month] = form.expiration.split('-').map(Number);
-    this.paying = true;
-    this.errorMessage = '';
-    this.successMessage = '';
+    this.paying.set(true);
+    this.errorMessage.set('');
+    this.successMessage.set('');
     this.cardService.processDevelopmentPayment({
-      amount: this.amountDue,
+      amount: this.amountDue(),
       cardholderName: form.cardholderName.trim(),
       cardNumber: form.cardNumber.replace(/[\s-]/g, ''),
       expirationMonth: month,
       expirationYear: year,
       securityCode: form.securityCode,
     }).pipe(
+      takeUntilDestroyed(this.destroyRef),
       finalize(() => {
-        this.paying = false;
+        this.paying.set(false);
         this.paymentForm.reset();
       })
     ).subscribe({
       next: (result) => {
         if (!result.success) {
-          this.errorMessage = 'payment.failed';
+          this.errorMessage.set('payment.failed');
           return;
         }
-        this.successMessage = hasApiResponseMessage(result) ? '' : 'payment.success';
-        this.cards = (result.data ?? []).filter((card) => !card.isPaid);
+        this.successMessage.set(hasApiResponseMessage(result) ? '' : 'payment.success');
+        this.cards.set((result.data ?? []).filter((card) => !card.isPaid));
       },
       error: (error: unknown) => {
-        this.errorMessage = readHttpErrorCode(error) === 'LOTTERY_CLOSED_FOR_CARD'
+        this.errorMessage.set(readHttpErrorCode(error) === 'LOTTERY_CLOSED_FOR_CARD'
           ? 'payment.lotteryClosed'
           : error instanceof HttpErrorResponse && error.status === 400
             ? 'payment.validationFailed'
-            : 'payment.failed';
+            : 'payment.failed');
       }
     });
   }
 
   loadUnpaidCards(): void {
-    this.loading = true;
-    this.errorMessage = '';
-    this.cardService.getMyCards(false).subscribe({
+    this.loading.set(true);
+    this.errorMessage.set('');
+    this.cardService.getMyCards(false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (result.success) {
-          this.cards = result.data ?? [];
+          this.cards.set(result.data ?? []);
         } else {
-          this.errorMessage = this.cards.length ? 'payment.refreshFailed' : 'payment.loadFailed';
+          this.errorMessage.set(this.cards().length ? 'payment.refreshFailed' : 'payment.loadFailed');
         }
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.errorMessage = this.cards.length ? 'payment.refreshFailed' : 'payment.loadFailed';
-        this.loading = false;
+        this.errorMessage.set(this.cards().length ? 'payment.refreshFailed' : 'payment.loadFailed');
+        this.loading.set(false);
       }
     });
   }

@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import {
   FormControl,
@@ -35,7 +36,8 @@ type DetailQuantityFormControls = {
   selector: 'app-catalog-detail',
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, LocalizedNumberPipe, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, FormFieldError],
   templateUrl: './catalog-detail.html',
-  styleUrl: './catalog-detail.scss'
+  styleUrl: './catalog-detail.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogDetail implements OnInit {
   private readonly formBuilder = inject(NonNullableFormBuilder);
@@ -49,38 +51,43 @@ export class CatalogDetail implements OnInit {
       ],
     }),
   });
+  private readonly quantityValue = toSignal(
+    this.quantityForm.controls.quantity.valueChanges,
+    { initialValue: this.quantityForm.controls.quantity.value }
+  );
   readonly quantityErrorMessages = {
     required: 'card.invalidQuantity',
     min: 'card.invalidQuantity',
     max: 'card.invalidQuantity',
     integer: 'card.invalidQuantity',
   };
-  present: presentModel | null = null;
-  loading = true;
-  errorMessage = '';
-  submitting = false;
-  addSuccessMessage = '';
-  addErrorMessage = '';
-  openLottery: OpenLotteryModel | null = null;
-  openLotteryLoading = true;
-  openLotteryError = false;
+  readonly present = signal<presentModel | null>(null);
+  readonly loading = signal(true);
+  readonly errorMessage = signal('');
+  readonly submitting = signal(false);
+  readonly addSuccessMessage = signal('');
+  readonly addErrorMessage = signal('');
+  readonly openLottery = signal<OpenLotteryModel | null>(null);
+  readonly openLotteryLoading = signal(true);
+  readonly openLotteryError = signal(false);
   readonly maximumQuantity = 100;
 
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   readonly router = inject(Router);
   private readonly presentService = inject(PresentService);
   private readonly cardService = inject(CardService);
   private readonly lotteryService = inject(LotteryService);
   readonly isAuthenticated = inject(AuthService).isAuthenticated;
 
-  get isQuantityValid(): boolean {
+  readonly isQuantityValid = computed(() => {
     const control = this.quantityForm.controls.quantity;
-    return control.valid && this.isValidQuantity(control.value);
-  }
+    return control.valid && this.isValidQuantity(this.quantityValue());
+  });
+  readonly quantityAtMinimum = computed(() => this.quantityValue() === 1);
+  readonly quantityAtMaximum = computed(() => this.quantityValue() === this.maximumQuantity);
 
-  get canPurchase(): boolean {
-    return !this.openLotteryLoading && this.openLottery?.isOpen === true;
-  }
+  readonly canPurchase = computed(() => !this.openLotteryLoading() && this.openLottery()?.isOpen === true);
 
   adjustQuantity(adjustment: -1 | 1): void {
     const control = this.quantityForm.controls.quantity;
@@ -95,16 +102,14 @@ export class CatalogDetail implements OnInit {
     }
   }
 
-  get backQueryParams(): Params {
-    return this.route.snapshot.queryParams;
-  }
+  readonly backQueryParams: Params = this.route.snapshot.queryParams;
 
   ngOnInit(): void {
     this.loadOpenLottery();
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0) {
-      this.loading = false;
-      this.errorMessage = 'detail.notFound';
+      this.loading.set(false);
+      this.errorMessage.set('detail.notFound');
       return;
     }
 
@@ -114,8 +119,8 @@ export class CatalogDetail implements OnInit {
   retryLoad(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0) {
-      this.loading = false;
-      this.errorMessage = 'detail.notFound';
+      this.loading.set(false);
+      this.errorMessage.set('detail.notFound');
       return;
     }
 
@@ -123,56 +128,60 @@ export class CatalogDetail implements OnInit {
   }
 
   private loadPresent(id: number): void {
-    this.loading = true;
-    this.errorMessage = '';
-    this.presentService.getPresentById(id).subscribe({
+    this.loading.set(true);
+    this.errorMessage.set('');
+    this.presentService.getPresentById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
-        this.present = result.success ? result.data?.[0] ?? null : null;
-        this.errorMessage = this.present ? '' : 'detail.notFound';
-        this.loading = false;
+        const present = result.success ? result.data?.[0] ?? null : null;
+        this.present.set(present);
+        this.errorMessage.set(present ? '' : 'detail.notFound');
+        this.loading.set(false);
       },
       error: () => {
-        this.errorMessage = 'detail.loadFailed';
-        this.loading = false;
+        this.errorMessage.set('detail.loadFailed');
+        this.loading.set(false);
       }
     });
   }
 
   private loadOpenLottery(): void {
-    this.openLotteryLoading = true;
-    this.openLotteryError = false;
-    this.lotteryService.getOpenLottery().subscribe({
+    this.openLotteryLoading.set(true);
+    this.openLotteryError.set(false);
+    this.lotteryService.getOpenLottery().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (status) => {
-        this.openLottery = status;
-        this.openLotteryLoading = false;
+        this.openLottery.set(status);
+        this.openLotteryLoading.set(false);
       },
       error: () => {
-        this.openLottery = null;
-        this.openLotteryError = true;
-        this.openLotteryLoading = false;
+        this.openLottery.set(null);
+        this.openLotteryError.set(true);
+        this.openLotteryLoading.set(false);
       },
     });
   }
   addPresentToBasket(): void {
     const quantity = this.quantityForm.controls.quantity.value;
-    if (!this.present || !this.isAuthenticated() || !this.canPurchase ||
-        this.submitting || !this.isValidQuantity(quantity)) {
+    const present = this.present();
+    if (!present || !this.isAuthenticated() || !this.canPurchase() ||
+        this.submitting() || !this.isValidQuantity(quantity)) {
       return;
     }
 
-    this.submitting = true;
-    this.addSuccessMessage = '';
-    this.addErrorMessage = '';
-    this.cardService.addCard({ presentId: this.present.id, quantity }).subscribe({
+    this.submitting.set(true);
+    this.addSuccessMessage.set('');
+    this.addErrorMessage.set('');
+    this.cardService.addCard({ presentId: present.id, quantity })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (response) => {
-        this.addSuccessMessage = hasApiResponseMessage(response) ? '' : 'card.addQuantitySuccess';
-        this.submitting = false;
+        this.addSuccessMessage.set(hasApiResponseMessage(response) ? '' : 'card.addQuantitySuccess');
+        this.submitting.set(false);
       },
       error: (error: unknown) => {
-        this.addErrorMessage = readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
+        this.addErrorMessage.set(readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
           ? 'lottery.noOpenPurchases'
-          : 'card.addFailed';
-        this.submitting = false;
+          : 'card.addFailed');
+        this.submitting.set(false);
       }
     });
   }

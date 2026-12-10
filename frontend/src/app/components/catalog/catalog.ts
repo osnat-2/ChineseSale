@@ -1,4 +1,5 @@
-import { Component, inject, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -47,7 +48,8 @@ type CatalogQuantityFormControls = {
   selector: 'app-catalog',
   imports: [ReactiveFormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, SelectModule, Search, FormFieldError],
   templateUrl: './catalog.html',
-  styleUrl: './catalog.scss'
+  styleUrl: './catalog.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Catalog {
   @ViewChild(Search) private searchInput?: Search;
@@ -63,24 +65,26 @@ export class Catalog {
     max: 'card.invalidQuantity',
     integer: 'card.invalidQuantity',
   };
-  presents: presentModel[] = [];
-  categories: categoryModel[] = [];
-  search = '';
-  private loadedSearch = '';
-  categoryId = '';
-  loading = true;
-  errorMessage = '';
-  categoryErrorMessage = '';
-  addingPresentId: number | null = null;
+  readonly presents = signal<presentModel[]>([]);
+  readonly categories = signal<categoryModel[]>([]);
+  readonly search = signal('');
+  private readonly loadedSearch = signal('');
+  readonly categoryId = signal('');
+  readonly loading = signal(true);
+  readonly errorMessage = signal('');
+  readonly categoryErrorMessage = signal('');
+  readonly addingPresentId = signal<number | null>(null);
   private readonly quantityForms = new Map<number, FormGroup<CatalogQuantityFormControls>>();
-  addCardSuccessMessage = '';
-  addCardErrorMessage = '';
-  addCardErrorPresentId: number | null = null;
-  openLottery: OpenLotteryModel | null = null;
-  openLotteryLoading = true;
-  openLotteryError = false;
+  private readonly quantityFormRevision = signal(0);
+  readonly addCardSuccessMessage = signal('');
+  readonly addCardErrorMessage = signal('');
+  readonly addCardErrorPresentId = signal<number | null>(null);
+  readonly openLottery = signal<OpenLotteryModel | null>(null);
+  readonly openLotteryLoading = signal(true);
+  readonly openLotteryError = signal(false);
   readonly maximumQuantity = 100;
 
+  private readonly destroyRef = inject(DestroyRef);
   private readonly presentService = inject(PresentService);
   private readonly categoryService = inject(CategoryService);
   private readonly cardService = inject(CardService);
@@ -89,13 +93,14 @@ export class Catalog {
   private readonly router = inject(Router);
   readonly isAuthenticated = inject(AuthService).isAuthenticated;
 
+  // Signal-backed results and computed filters notify the OnPush view after API callbacks.
   ngOnInit(): void {
     this.loadOpenLottery();
     const query = this.route.snapshot.queryParamMap;
-    this.search = query.get('search') ?? '';
-    this.loadedSearch = this.search.trim();
+    this.search.set(query.get('search') ?? '');
+    this.loadedSearch.set(this.search().trim());
     const categoryId = query.get('categoryId') ?? '';
-    this.categoryId = Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? categoryId : '';
+    this.categoryId.set(Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? categoryId : '');
     this.filterForm.setValue({
       sortBy: query.get('sortBy') === 'price' ? 'price' : 'name',
       sortDirection: query.get('sortDirection') === 'desc' ? 'desc' : 'asc',
@@ -104,75 +109,73 @@ export class Catalog {
     this.loadPresents();
   }
 
-  get canPurchase(): boolean {
-    return !this.openLotteryLoading && this.openLottery?.isOpen === true;
-  }
+  readonly canPurchase = computed(() => !this.openLotteryLoading() && this.openLottery()?.isOpen === true);
 
   loadOpenLottery(): void {
-    this.openLotteryLoading = true;
-    this.openLotteryError = false;
-    this.lotteryService.getOpenLottery().subscribe({
+    this.openLotteryLoading.set(true);
+    this.openLotteryError.set(false);
+    this.lotteryService.getOpenLottery().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (status) => {
-        this.openLottery = status;
-        this.openLotteryLoading = false;
+        this.openLottery.set(status);
+        this.openLotteryLoading.set(false);
       },
       error: () => {
-        this.openLottery = null;
-        this.openLotteryError = true;
-        this.openLotteryLoading = false;
+        this.openLottery.set(null);
+        this.openLotteryError.set(true);
+        this.openLotteryLoading.set(false);
       },
     });
   }
 
   loadPresents(): void {
-    this.loading = true;
-    this.errorMessage = '';
+    this.loading.set(true);
+    this.errorMessage.set('');
     const filters = this.filterForm.getRawValue();
     const query: PresentQuery = {
-      categoryId: this.categoryId ? Number(this.categoryId) : undefined,
+      categoryId: this.categoryId() ? Number(this.categoryId()) : undefined,
       sortBy: filters.sortBy,
       sortDirection: filters.sortDirection,
     };
 
-    this.presentService.getAllPresents(query).subscribe({
+    this.presentService.getAllPresents(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (result.success) {
-          this.presents = result.data ?? [];
-          for (const present of this.presents) {
+          this.presents.set(result.data ?? []);
+          for (const present of this.presents()) {
             if (!this.quantityForms.has(present.id)) {
               this.quantityForms.set(present.id, this.createQuantityForm());
             }
           }
-          this.loadedSearch = this.search.trim();
-          this.errorMessage = '';
+          this.loadedSearch.set(this.search().trim());
+          this.errorMessage.set('');
         } else {
-          this.errorMessage = this.presents.length ? 'catalog.refreshFailed' : 'catalog.loadFailed';
+          this.errorMessage.set(this.presents().length ? 'catalog.refreshFailed' : 'catalog.loadFailed');
         }
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.errorMessage = this.presents.length ? 'catalog.refreshFailed' : 'catalog.loadFailed';
-        this.loading = false;
+        this.errorMessage.set(this.presents().length ? 'catalog.refreshFailed' : 'catalog.loadFailed');
+        this.loading.set(false);
       }
     });
   }
 
   applyFilters(): void {
     if (this.searchInput) {
-      this.search = this.searchInput.searchControl.value;
+      this.search.set(this.searchInput.searchControl.value);
     }
     this.loadPresents();
   }
 
   clearFilters(): void {
-    this.search = '';
-    this.categoryId = '';
+    this.search.set('');
+    this.categoryId.set('');
     this.filterForm.reset({ sortBy: 'name', sortDirection: 'asc' });
     this.loadPresents();
   }
 
   clearSearch(): void {
-    this.search = '';
+    this.search.set('');
     this.loadPresents();
   }
 
@@ -180,37 +183,35 @@ export class Catalog {
     this.loadCategories();
   }
 
-  get hasContentFilters(): boolean {
-    return Boolean(this.search.trim() || this.categoryId);
-  }
+  readonly hasContentFilters = computed(() => Boolean(this.search().trim() || this.categoryId()));
 
-  get filteredPresents(): presentModel[] {
-    const query = this.loadedSearch.toLocaleLowerCase();
+  readonly filteredPresents = computed(() => {
+    const query = this.loadedSearch().toLocaleLowerCase();
     if (!query) {
-      return this.presents;
+      return this.presents();
     }
 
-    return this.presents.filter((present) => {
+    return this.presents().filter((present) => {
       const categoryName = present.categoryName ?? '';
       return [present.name, present.description, categoryName]
         .some((value) => value.toLocaleLowerCase().includes(query));
     });
-  }
+  });
 
-  get catalogQueryParams(): Params {
+  readonly catalogQueryParams = computed<Params>(() => {
     const filters = this.filterForm.getRawValue();
     return {
-      search: this.search.trim() || null,
-      categoryId: this.categoryId || null,
+      search: this.search().trim() || null,
+      categoryId: this.categoryId() || null,
       sortBy: filters.sortBy,
       sortDirection: filters.sortDirection,
     };
-  }
+  });
 
   signInQueryParams(present: presentModel): Params {
     const returnUrl = this.router.serializeUrl(this.router.createUrlTree(
       ['/catalog', present.id],
-      { queryParams: this.catalogQueryParams }
+      { queryParams: this.catalogQueryParams() }
     ));
     return { returnUrl };
   }
@@ -219,34 +220,37 @@ export class Catalog {
     const quantity = this.quantityFor(present.id);
     if (
       !this.isAuthenticated() ||
-      !this.canPurchase ||
-      this.addingPresentId !== null ||
+      !this.canPurchase() ||
+      this.addingPresentId() !== null ||
       !this.isValidQuantity(quantity)
     ) {
       return;
     }
 
-    this.addingPresentId = present.id;
-    this.addCardSuccessMessage = '';
-    this.addCardErrorMessage = '';
-    this.addCardErrorPresentId = null;
+    this.addingPresentId.set(present.id);
+    this.addCardSuccessMessage.set('');
+    this.addCardErrorMessage.set('');
+    this.addCardErrorPresentId.set(null);
 
-    this.cardService.addCard({ presentId: present.id, quantity }).subscribe({
+    this.cardService.addCard({ presentId: present.id, quantity })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (response) => {
-        this.addCardSuccessMessage = hasApiResponseMessage(response) ? '' : 'card.addQuantitySuccess';
-        this.addingPresentId = null;
+        this.addCardSuccessMessage.set(hasApiResponseMessage(response) ? '' : 'card.addQuantitySuccess');
+        this.addingPresentId.set(null);
       },
       error: (error: unknown) => {
-        this.addCardErrorMessage = readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
+        this.addCardErrorMessage.set(readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
           ? 'lottery.noOpenPurchases'
-          : 'card.addFailed';
-        this.addCardErrorPresentId = present.id;
-        this.addingPresentId = null;
+          : 'card.addFailed');
+        this.addCardErrorPresentId.set(present.id);
+        this.addingPresentId.set(null);
       }
     });
   }
 
   quantityFor(presentId: number): number | null {
+    this.quantityFormRevision();
     return this.quantityFormFor(presentId).controls.quantity.value;
   }
 
@@ -273,12 +277,13 @@ export class Catalog {
   }
 
   isQuantityValid(presentId: number): boolean {
+    this.quantityFormRevision();
     const control = this.quantityFormFor(presentId).controls.quantity;
     return control.valid && this.isValidQuantity(control.value);
   }
 
   private createQuantityForm(): FormGroup<CatalogQuantityFormControls> {
-    return this.formBuilder.group({
+    const form = this.formBuilder.group({
       quantity: new FormControl<number | null>(1, {
         validators: [
           Validators.required,
@@ -288,6 +293,10 @@ export class Catalog {
         ],
       }),
     });
+    form.controls.quantity.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.quantityFormRevision.update((revision) => revision + 1));
+    return form;
   }
 
   private isValidQuantity(quantity: number | null): quantity is number {
@@ -298,14 +307,14 @@ export class Catalog {
   }
 
   private loadCategories(): void {
-    this.categoryService.getAllCategories().subscribe({
+    this.categoryService.getAllCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
-        this.categories = result.success ? result.data ?? [] : [];
-        this.categoryErrorMessage = result.success ? '' : 'catalog.categoriesUnavailable';
+        this.categories.set(result.success ? result.data ?? [] : []);
+        this.categoryErrorMessage.set(result.success ? '' : 'catalog.categoriesUnavailable');
       },
       error: () => {
-        this.categories = [];
-        this.categoryErrorMessage = 'catalog.categoriesUnavailable';
+        this.categories.set([]);
+        this.categoryErrorMessage.set('catalog.categoriesUnavailable');
       },
     });
   }

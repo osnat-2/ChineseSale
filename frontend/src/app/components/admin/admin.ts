@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { RouterLink } from '@angular/router';
 
@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
   imports: [TranslatePipe, RouterLink],
   templateUrl: './admin.html',
   styleUrl: './admin.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Admin {
   readonly sections = [

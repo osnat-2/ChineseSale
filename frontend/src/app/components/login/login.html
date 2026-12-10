@@ -3,15 +3,15 @@
     <h1 class="auth-title">{{ 'auth.loginTitle' | translate }}</h1>
 
     <!-- Error Message -->
-    @if (errorMessage) {
+    @if (errorMessage()) {
       <div class="auth-alert auth-alert-error" role="alert">
         <span class="auth-alert-icon">⚠</span>
-        <p class="auth-alert-text">{{ errorMessage | translate:errorMessageParams }}</p>
+        <p class="auth-alert-text">{{ errorMessage() | translate:errorMessageParams() }}</p>
       </div>
     }
 
     <!-- Login Form -->
-    <form [formGroup]="loginForm" (ngSubmit)="login($event)" class="auth-form" [attr.aria-busy]="isLoading">
+    <form [formGroup]="loginForm" (ngSubmit)="login($event)" class="auth-form" [attr.aria-busy]="isLoading()">
       <!-- Email Field -->
       <div class="form-group">
         <label for="email" class="form-label">{{ 'auth.email' | translate }}</label>
@@ -54,8 +54,8 @@
       <button
         type="submit"
         class="auth-submit"
-        [disabled]="isLoading" pButton>
-        {{ isLoading ? ('auth.loggingIn' | translate) : ('auth.loginTitle' | translate) }}
+        [disabled]="isLoading()" pButton>
+        {{ isLoading() ? ('auth.loggingIn' | translate) : ('auth.loginTitle' | translate) }}
       </button>
     </form>
 
@@ -63,7 +63,7 @@
     <div class="auth-footer">
       <p class="footer-text">
         {{ 'auth.noAccount' | translate }}
-        <a routerLink="/register" [queryParams]="returnUrl ? { returnUrl: returnUrl } : null" class="auth-link">{{ 'auth.registerLink' | translate }}</a>
+        <a routerLink="/register" [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : null" class="auth-link">{{ 'auth.registerLink' | translate }}</a>
       </p>
     </div>
   </div>
