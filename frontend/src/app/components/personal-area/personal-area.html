@@ -60,60 +60,50 @@
 
         @if (profileEditing) {
           <form
-            #profileForm="ngForm"
             class="profile-edit-form"
-            (ngSubmit)="saveProfile(profileForm)"
+            [formGroup]="profileForm"
+            (ngSubmit)="saveProfile($event)"
             novalidate>
           <label for="profile-name">{{ 'personal.name' | translate }}</label>
           <input
             id="profile-name"
-            name="name"
-            [(ngModel)]="profileDraft.name"
-            required
-            minlength="2"
-            maxlength="100"
-            pattern=".*\S.*"
-            [disabled]="profileSaving"
+            autocomplete="name"
+            formControlName="name"
+            [attr.aria-invalid]="profileForm.controls.name.invalid && (profileForm.controls.name.touched || profileForm.controls.name.dirty)"
+            [attr.aria-describedby]="profileForm.controls.name.invalid && (profileForm.controls.name.touched || profileForm.controls.name.dirty) ? 'profile-name-error' : null"
             pInputText>
-          @if (profileSubmitted && profileForm.controls['name']?.invalid) {
-            <p class="field-error" role="alert">
-              {{ 'personal.invalidName' | translate }}
-            </p>
-          }
+          <app-form-field-error
+            id="profile-name-error"
+            [control]="profileForm.controls.name"
+            [messages]="fieldErrorMessages.name" />
 
           <label for="profile-email">{{ 'personal.email' | translate }}</label>
           <input
             id="profile-email"
-            name="email"
             type="email"
-            [(ngModel)]="profileDraft.email"
-            required
-            maxlength="100"
-            [disabled]="profileSaving"
+            autocomplete="email"
+            formControlName="email"
+            [attr.aria-invalid]="profileForm.controls.email.invalid && (profileForm.controls.email.touched || profileForm.controls.email.dirty)"
+            [attr.aria-describedby]="profileForm.controls.email.invalid && (profileForm.controls.email.touched || profileForm.controls.email.dirty) ? 'profile-email-error' : null"
             pInputText>
-          @if (profileSubmitted && profileForm.controls['email']?.invalid) {
-            <p class="field-error" role="alert">
-              {{ 'personal.invalidEmail' | translate }}
-            </p>
-          }
+          <app-form-field-error
+            id="profile-email-error"
+            [control]="profileForm.controls.email"
+            [messages]="fieldErrorMessages.email" />
 
           <label for="profile-phone">{{ 'personal.phone' | translate }}</label>
           <input
             id="profile-phone"
-            name="phone"
             type="tel"
-            [(ngModel)]="profileDraft.phone"
-            required
-            [minlength]="phoneMinLength"
-            [maxlength]="phoneMaxLength"
-            [pattern]="phonePattern"
-            [disabled]="profileSaving"
+            autocomplete="tel"
+            formControlName="phone"
+            [attr.aria-invalid]="profileForm.controls.phone.invalid && (profileForm.controls.phone.touched || profileForm.controls.phone.dirty)"
+            [attr.aria-describedby]="profileForm.controls.phone.invalid && (profileForm.controls.phone.touched || profileForm.controls.phone.dirty) ? 'profile-phone-error' : null"
             pInputText>
-          @if (profileSubmitted && profileForm.controls['phone']?.invalid) {
-            <p class="field-error" role="alert">
-              {{ 'personal.invalidPhone' | translate }}
-            </p>
-          }
+          <app-form-field-error
+            id="profile-phone-error"
+            [control]="profileForm.controls.phone"
+            [messages]="fieldErrorMessages.phone" />
 
           <div class="profile-edit-actions">
             <button type="submit" [disabled]="profileSaving" pButton>

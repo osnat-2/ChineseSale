@@ -77,20 +77,20 @@ describe('UserManagement', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-management-dialog [role="dialog"][aria-modal="true"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#user-form-title')?.textContent).toContain('Edit user');
-    expect(fixture.nativeElement.querySelector('input[name="isActive"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('p-checkbox[formControlName="isActive"]')).toBeTruthy();
   });
 
   it('creates users with the selected role and refreshes the list', () => {
-    component.formValue = {
+    component.userForm.setValue({
       name: 'New User',
       phone: '123456789',
       email: 'new@example.com',
       password: 'password',
       roleId: 2,
       isActive: true,
-    };
+    });
     userService.createUser.and.returnValue(of({ success: true, message: null, data: [] }));
-    component.saveUser({ invalid: false });
+    component.saveUser();
 
     expect(userService.createUser).toHaveBeenCalledWith({
       name: 'New User',
@@ -100,6 +100,15 @@ describe('UserManagement', () => {
       roleId: 2,
     });
     expect(userService.getAllUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not create a user when the typed form is invalid', () => {
+    component.openAddForm();
+
+    component.saveUser();
+
+    expect(userService.createUser).not.toHaveBeenCalled();
+    expect(component.userForm.controls.name.touched).toBeTrue();
   });
 
   it('requires explicit confirmation before deleting a user', () => {

@@ -52,19 +52,17 @@
         {{ 'lottery.noAnnual' | translate }}
       </p>
     }
-    <label id="annual-lottery-label" class="lottery-selector">
+    <label id="annual-lottery-label" class="lottery-selector" [formGroup]="lotterySelectorForm">
       {{ 'lottery.selectAnnual' | translate }}
       <p-select
         inputId="annual-lottery-id"
         ariaLabelledBy="annual-lottery-label"
-        name="lotteryId"
+        formControlName="lotteryId"
         [options]="lotteries"
         optionLabel="time"
         optionValue="id"
         [placeholder]="'lottery.chooseAnnual' | translate"
-        [(ngModel)]="selectedLotteryId"
-        (ngModelChange)="selectLottery()"
-        [disabled]="loading || lotteries.length === 0 || saving || processing">
+        (onChange)="selectLottery()">
         <ng-template #item let-lottery>
           {{ lottery.time }} — {{ (lottery.isMadeOut ? 'lottery.completed' : 'lottery.pending') | translate }}
         </ng-template>
@@ -185,21 +183,29 @@
       titleId="lottery-form-title"
       [busy]="saving"
       (dismiss)="closeLotteryForm()">
-      <label class="form-field">
-        {{ 'lottery.eventDate' | translate }}
-        <input type="date" name="lotteryDate" [(ngModel)]="lotteryDate" required cdkFocusInitial pInputText />
-      </label>
-      @if (actionError) {
-        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
-      }
-      <div class="form-actions">
-        <button type="button" class="primary-action" [disabled]="saving" (click)="saveLottery()" pButton>
-          {{ (saving ? 'management.saving' : 'management.save') | translate }}
-        </button>
-        <button type="button" class="secondary-action" [disabled]="saving" (click)="closeLotteryForm()" pButton>
-          {{ 'management.cancel' | translate }}
-        </button>
-      </div>
+      <form [formGroup]="lotteryDateForm" class="management-form" (ngSubmit)="saveLottery()">
+        <label class="form-field">
+          {{ 'lottery.eventDate' | translate }}
+          <input
+            type="date"
+            formControlName="time"
+            [attr.aria-invalid]="lotteryDateForm.controls.time.invalid && (lotteryDateForm.controls.time.touched || lotteryDateForm.controls.time.dirty)"
+            [attr.aria-describedby]="lotteryDateForm.controls.time.invalid && (lotteryDateForm.controls.time.touched || lotteryDateForm.controls.time.dirty) ? 'lottery-date-error' : null"
+            cdkFocusInitial pInputText />
+          <app-form-field-error id="lottery-date-error" [control]="lotteryDateForm.controls.time" [messages]="fieldErrorMessages.time" />
+        </label>
+        @if (actionError) {
+          <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+        }
+        <div class="form-actions">
+          <button type="submit" class="primary-action" [disabled]="saving || lotteryDateForm.invalid" pButton>
+            {{ (saving ? 'management.saving' : 'management.save') | translate }}
+          </button>
+          <button type="button" class="secondary-action" [disabled]="saving" (click)="closeLotteryForm()" pButton>
+            {{ 'management.cancel' | translate }}
+          </button>
+        </div>
+      </form>
     </app-management-dialog>
   }
 

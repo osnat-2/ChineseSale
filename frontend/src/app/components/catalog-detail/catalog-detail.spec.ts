@@ -100,7 +100,7 @@ describe('CatalogDetail', () => {
     isAuthenticated.set(true);
     fixture.detectChanges();
     showPresent();
-    const quantityInput = fixture.nativeElement.querySelector('input[name="quantity"]') as HTMLInputElement;
+    const quantityInput = fixture.nativeElement.querySelector('#detail-quantity') as HTMLInputElement;
     quantityInput.value = '3';
     quantityInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -139,16 +139,16 @@ describe('CatalogDetail', () => {
     expect(buttons[0].disabled).toBeTrue();
     buttons[1].click();
     fixture.detectChanges();
-    expect(component.quantity).toBe(2);
+    expect(component.quantityForm.controls.quantity.value).toBe(2);
     buttons[0].click();
     fixture.detectChanges();
-    expect(component.quantity).toBe(1);
+    expect(component.quantityForm.controls.quantity.value).toBe(1);
 
-    component.quantity = component.maximumQuantity;
+    component.quantityForm.controls.quantity.setValue(component.maximumQuantity);
     fixture.detectChanges();
     expect(buttons[1].disabled).toBeTrue();
     component.adjustQuantity(1);
-    expect(component.quantity).toBe(component.maximumQuantity);
+    expect(component.quantityForm.controls.quantity.value).toBe(component.maximumQuantity);
   });
 
   it('shows the API-provided category name for the present', () => {

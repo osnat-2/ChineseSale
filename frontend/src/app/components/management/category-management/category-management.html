@@ -29,17 +29,22 @@
       titleId="category-form-title"
       [busy]="saving"
       (dismiss)="closeForm()">
-      <form #categoryForm="ngForm" class="management-form" (ngSubmit)="saveCategory(categoryForm)">
+      <form [formGroup]="categoryForm" class="management-form" (ngSubmit)="saveCategory()">
         @if (actionError) {
           <p class="state-message error" role="alert">{{ actionError | translate }}</p>
         }
         <label>
           {{ 'management.name' | translate }}
-          <input name="name" [(ngModel)]="formValue.name" required minlength="1" maxlength="100" pattern=".*\S.*" cdkFocusInitial pInputText>
+          <input
+            formControlName="name"
+            [attr.aria-invalid]="categoryForm.controls.name.invalid && (categoryForm.controls.name.touched || categoryForm.controls.name.dirty)"
+            [attr.aria-describedby]="categoryForm.controls.name.invalid && (categoryForm.controls.name.touched || categoryForm.controls.name.dirty) ? 'category-name-error' : null"
+            cdkFocusInitial pInputText>
+          <app-form-field-error id="category-name-error" [control]="categoryForm.controls.name" [messages]="fieldErrorMessages.name" />
         </label>
         @if (editingId !== null) {
           <label class="checkbox-label">
-            <p-checkbox inputId="category-active" name="isActive" [(ngModel)]="formValue.isActive" [binary]="true" />
+            <p-checkbox inputId="category-active" formControlName="isActive" [binary]="true" />
             <span>{{ 'management.active' | translate }}</span>
           </label>
         }

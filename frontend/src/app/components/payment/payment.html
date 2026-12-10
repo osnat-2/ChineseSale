@@ -92,7 +92,7 @@
         <form
           class="payment-form"
           [formGroup]="paymentForm"
-          (ngSubmit)="pay()"
+          (ngSubmit)="pay($event)"
           novalidate>
       <h3>{{ 'payment.cardDetails' | translate }}</h3>
       <div class="payment-fields">
@@ -103,13 +103,12 @@
             type="text"
             formControlName="cardholderName"
             autocomplete="cc-name"
-            maxlength="100"
-            [attr.aria-invalid]="paymentForm.controls.cardholderName.invalid && paymentForm.controls.cardholderName.touched" pInputText>
-          @if (paymentForm.controls.cardholderName.touched && paymentForm.controls.cardholderName.invalid) {
-            <small>
-              {{ 'payment.cardholderNameInvalid' | translate }}
-            </small>
-          }
+            [attr.aria-invalid]="paymentForm.controls.cardholderName.invalid && (paymentForm.controls.cardholderName.touched || paymentForm.controls.cardholderName.dirty)"
+            [attr.aria-describedby]="paymentForm.controls.cardholderName.invalid && (paymentForm.controls.cardholderName.touched || paymentForm.controls.cardholderName.dirty) ? 'payment-cardholder-error' : null" pInputText>
+          <app-form-field-error
+            id="payment-cardholder-error"
+            [control]="paymentForm.controls.cardholderName"
+            [messages]="fieldErrorMessages.cardholderName" />
         </div>
 
         <div class="payment-field">
@@ -119,14 +118,13 @@
             type="text"
             inputmode="numeric"
             autocomplete="cc-number"
-            maxlength="23"
             formControlName="cardNumber"
-            [attr.aria-invalid]="paymentForm.controls.cardNumber.invalid && paymentForm.controls.cardNumber.touched" pInputText>
-          @if (paymentForm.controls.cardNumber.touched && paymentForm.controls.cardNumber.invalid) {
-            <small>
-              {{ 'payment.cardNumberInvalid' | translate }}
-            </small>
-          }
+            [attr.aria-invalid]="paymentForm.controls.cardNumber.invalid && (paymentForm.controls.cardNumber.touched || paymentForm.controls.cardNumber.dirty)"
+            [attr.aria-describedby]="paymentForm.controls.cardNumber.invalid && (paymentForm.controls.cardNumber.touched || paymentForm.controls.cardNumber.dirty) ? 'payment-card-number-error' : null" pInputText>
+          <app-form-field-error
+            id="payment-card-number-error"
+            [control]="paymentForm.controls.cardNumber"
+            [messages]="fieldErrorMessages.cardNumber" />
         </div>
 
         <div class="payment-field">
@@ -136,12 +134,12 @@
             type="month"
             autocomplete="cc-exp"
             formControlName="expiration"
-            [attr.aria-invalid]="paymentForm.controls.expiration.invalid && paymentForm.controls.expiration.touched" pInputText>
-          @if (paymentForm.controls.expiration.touched && paymentForm.controls.expiration.invalid) {
-            <small>
-              {{ 'payment.expirationInvalid' | translate }}
-            </small>
-          }
+            [attr.aria-invalid]="paymentForm.controls.expiration.invalid && (paymentForm.controls.expiration.touched || paymentForm.controls.expiration.dirty)"
+            [attr.aria-describedby]="paymentForm.controls.expiration.invalid && (paymentForm.controls.expiration.touched || paymentForm.controls.expiration.dirty) ? 'payment-expiration-error' : null" pInputText>
+          <app-form-field-error
+            id="payment-expiration-error"
+            [control]="paymentForm.controls.expiration"
+            [messages]="fieldErrorMessages.expiration" />
         </div>
 
         <div class="payment-field">
@@ -151,21 +149,20 @@
             type="password"
             inputmode="numeric"
             autocomplete="cc-csc"
-            maxlength="4"
             formControlName="securityCode"
-            [attr.aria-invalid]="paymentForm.controls.securityCode.invalid && paymentForm.controls.securityCode.touched" pInputText>
-          @if (paymentForm.controls.securityCode.touched && paymentForm.controls.securityCode.invalid) {
-            <small>
-              {{ 'payment.securityCodeInvalid' | translate }}
-            </small>
-          }
+            [attr.aria-invalid]="paymentForm.controls.securityCode.invalid && (paymentForm.controls.securityCode.touched || paymentForm.controls.securityCode.dirty)"
+            [attr.aria-describedby]="paymentForm.controls.securityCode.invalid && (paymentForm.controls.securityCode.touched || paymentForm.controls.securityCode.dirty) ? 'payment-security-code-error' : null" pInputText>
+          <app-form-field-error
+            id="payment-security-code-error"
+            [control]="paymentForm.controls.securityCode"
+            [messages]="fieldErrorMessages.securityCode" />
         </div>
       </div>
 
       <button
         class="pay-action"
         type="submit"
-        [disabled]="loading || paying || !canPay || paymentForm.invalid"
+        [disabled]="loading || paying"
         [attr.aria-busy]="paying" pButton>
         {{ paying ? ('payment.processing' | translate) : ('payment.pay' | translate) }}
       </button>

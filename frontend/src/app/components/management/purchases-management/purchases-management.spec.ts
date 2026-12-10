@@ -121,8 +121,8 @@ describe('PurchasesManagement', () => {
     }));
     const component = fixture.componentInstance;
     component.openAddForm();
-    component.formValue = { userId: 7, presentId: 4, quantity: 2 };
-    component.addPurchase({ invalid: false });
+    component.purchaseForm.setValue({ userId: 7, presentId: 4, quantity: 2 });
+    component.addPurchase();
 
     expect(component.users.map((user) => user.name)).toEqual(['Ada']);
     expect(userService.getAllUsers).toHaveBeenCalled();
@@ -134,11 +134,21 @@ describe('PurchasesManagement', () => {
     lotteryService.getOpenLottery.and.returnValue(of({ isOpen: false, lotteryId: null, year: null }));
     const component = fixture.componentInstance;
     component.openAddForm();
-    component.formValue = { userId: 7, presentId: 4, quantity: 1 };
-    component.addPurchase({ invalid: false });
+    component.purchaseForm.setValue({ userId: 7, presentId: 4, quantity: 1 });
+    component.addPurchase();
 
     expect(component.canPurchase).toBeFalse();
     expect(cardService.addCardsForAdmin).not.toHaveBeenCalled();
+  });
+
+  it('does not create a purchase when the typed form is invalid', () => {
+    const component = fixture.componentInstance;
+    component.openAddForm();
+
+    component.addPurchase();
+
+    expect(cardService.addCardsForAdmin).not.toHaveBeenCalled();
+    expect(component.purchaseForm.controls.userId.touched).toBeTrue();
   });
 
   it('updates payment state and reloads the authoritative card list', () => {

@@ -103,24 +103,35 @@ describe('CategoryManagement', () => {
   });
 
   it('creates a category and refreshes the server list', () => {
-    component.formValue = { name: 'Books', isActive: true };
+    component.openAddForm();
+    component.categoryForm.setValue({ name: 'Books', isActive: true });
     categoryService.createCategory.and.returnValue(of({ success: true, message: null, data: [] }));
-    component.saveCategory({ invalid: false });
+    component.saveCategory();
 
     expect(categoryService.createCategory).toHaveBeenCalledWith({ name: 'Books', isActive: true });
     expect(categoryService.getAllCategories).toHaveBeenCalledTimes(2);
   });
 
   it('does not repeat a server success message in the page status', () => {
-    component.formValue = { name: 'Books', isActive: true };
+    component.openAddForm();
+    component.categoryForm.setValue({ name: 'Books', isActive: true });
     categoryService.createCategory.and.returnValue(of({
       success: true,
       message: 'Category created.',
       data: [],
     }));
-    component.saveCategory({ invalid: false });
+    component.saveCategory();
 
     expect(component.actionSuccess).toBe('');
+  });
+
+  it('does not create a category when the typed form is invalid', () => {
+    component.openAddForm();
+
+    component.saveCategory();
+
+    expect(categoryService.createCategory).not.toHaveBeenCalled();
+    expect(component.categoryForm.controls.name.touched).toBeTrue();
   });
 
   it('requires confirmation before deletion', () => {

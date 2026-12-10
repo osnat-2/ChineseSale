@@ -1,5 +1,11 @@
 import { Component, inject, ViewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { categoryModel } from '../../models/category';
 import { presentModel } from '../../models/present';
@@ -16,28 +22,56 @@ import { SelectModule } from 'primeng/select';
 import { Search } from '../search/search';
 import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { OpenLotteryModel } from '../../models/lottery';
+import { FormFieldError } from '../form-field-error/form-field-error';
+import { integerValidator } from '../../validation/validators';
+
+interface CatalogFilterFormValues {
+  sortBy: PresentQuery['sortBy'];
+  sortDirection: PresentQuery['sortDirection'];
+}
+
+type CatalogFilterFormControls = {
+  [Key in keyof CatalogFilterFormValues]: FormControl<CatalogFilterFormValues[Key]>;
+};
+
+interface CatalogQuantityFormValues {
+  quantity: number | null;
+}
+
+type CatalogQuantityFormControls = {
+  [Key in keyof CatalogQuantityFormValues]: FormControl<CatalogQuantityFormValues[Key]>;
+};
 
 @Component({
   selector: 'app-catalog',
-  imports: [FormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, PrimeUiModule, SelectModule, Search],
+  imports: [ReactiveFormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, PrimeUiModule, SelectModule, Search, FormFieldError],
   templateUrl: './catalog.html',
   styleUrl: './catalog.scss'
 })
 export class Catalog {
   @ViewChild(Search) private searchInput?: Search;
 
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  readonly filterForm: FormGroup<CatalogFilterFormControls> = this.formBuilder.group({
+    sortBy: this.formBuilder.control<PresentQuery['sortBy']>('name'),
+    sortDirection: this.formBuilder.control<PresentQuery['sortDirection']>('asc'),
+  });
+  readonly quantityErrorMessages = {
+    required: 'card.invalidQuantity',
+    min: 'card.invalidQuantity',
+    max: 'card.invalidQuantity',
+    integer: 'card.invalidQuantity',
+  };
   presents: presentModel[] = [];
   categories: categoryModel[] = [];
   search = '';
   private loadedSearch = '';
   categoryId = '';
-  sortBy: PresentQuery['sortBy'] = 'name';
-  sortDirection: PresentQuery['sortDirection'] = 'asc';
   loading = true;
   errorMessage = '';
   categoryErrorMessage = '';
   addingPresentId: number | null = null;
-  quantities: Record<number, number | null> = {};
+  private readonly quantityForms = new Map<number, FormGroup<CatalogQuantityFormControls>>();
   addCardSuccessMessage = '';
   addCardErrorMessage = '';
   addCardErrorPresentId: number | null = null;
@@ -61,8 +95,10 @@ export class Catalog {
     this.loadedSearch = this.search.trim();
     const categoryId = query.get('categoryId') ?? '';
     this.categoryId = Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? categoryId : '';
-    this.sortBy = query.get('sortBy') === 'price' ? 'price' : 'name';
-    this.sortDirection = query.get('sortDirection') === 'desc' ? 'desc' : 'asc';
+    this.filterForm.setValue({
+      sortBy: query.get('sortBy') === 'price' ? 'price' : 'name',
+      sortDirection: query.get('sortDirection') === 'desc' ? 'desc' : 'asc',
+    });
     this.loadCategories();
     this.loadPresents();
   }
@@ -90,10 +126,11 @@ export class Catalog {
   loadPresents(): void {
     this.loading = true;
     this.errorMessage = '';
+    const filters = this.filterForm.getRawValue();
     const query: PresentQuery = {
       categoryId: this.categoryId ? Number(this.categoryId) : undefined,
-      sortBy: this.sortBy,
-      sortDirection: this.sortDirection
+      sortBy: filters.sortBy,
+      sortDirection: filters.sortDirection,
     };
 
     this.presentService.getAllPresents(query).subscribe({
@@ -101,8 +138,8 @@ export class Catalog {
         if (result.success) {
           this.presents = result.data ?? [];
           for (const present of this.presents) {
-            if (this.quantities[present.id] === undefined) {
-              this.quantities[present.id] = 1;
+            if (!this.quantityForms.has(present.id)) {
+              this.quantityForms.set(present.id, this.createQuantityForm());
             }
           }
           this.loadedSearch = this.search.trim();
@@ -129,8 +166,7 @@ export class Catalog {
   clearFilters(): void {
     this.search = '';
     this.categoryId = '';
-    this.sortBy = 'name';
-    this.sortDirection = 'asc';
+    this.filterForm.reset({ sortBy: 'name', sortDirection: 'asc' });
     this.loadPresents();
   }
 
@@ -161,11 +197,12 @@ export class Catalog {
   }
 
   get catalogQueryParams(): Params {
+    const filters = this.filterForm.getRawValue();
     return {
       search: this.search.trim() || null,
       categoryId: this.categoryId || null,
-      sortBy: this.sortBy,
-      sortDirection: this.sortDirection,
+      sortBy: filters.sortBy,
+      sortDirection: filters.sortDirection,
     };
   }
 
@@ -209,23 +246,47 @@ export class Catalog {
   }
 
   quantityFor(presentId: number): number | null {
-    return this.quantities[presentId] === undefined ? 1 : this.quantities[presentId];
+    return this.quantityFormFor(presentId).controls.quantity.value;
+  }
+
+  quantityFormFor(presentId: number): FormGroup<CatalogQuantityFormControls> {
+    let form = this.quantityForms.get(presentId);
+    if (!form) {
+      form = this.createQuantityForm();
+      this.quantityForms.set(presentId, form);
+    }
+    return form;
   }
 
   adjustQuantity(presentId: number, adjustment: -1 | 1): void {
-    const quantity = this.quantityFor(presentId);
+    const control = this.quantityFormFor(presentId).controls.quantity;
+    const quantity = control.value;
     if (!this.isValidQuantity(quantity)) {
       return;
     }
 
     const nextQuantity = quantity + adjustment;
     if (this.isValidQuantity(nextQuantity)) {
-      this.quantities[presentId] = nextQuantity;
+      control.setValue(nextQuantity);
     }
   }
 
   isQuantityValid(presentId: number): boolean {
-    return this.isValidQuantity(this.quantityFor(presentId));
+    const control = this.quantityFormFor(presentId).controls.quantity;
+    return control.valid && this.isValidQuantity(control.value);
+  }
+
+  private createQuantityForm(): FormGroup<CatalogQuantityFormControls> {
+    return this.formBuilder.group({
+      quantity: new FormControl<number | null>(1, {
+        validators: [
+          Validators.required,
+          Validators.min(1),
+          Validators.max(this.maximumQuantity),
+          integerValidator,
+        ],
+      }),
+    });
   }
 
   private isValidQuantity(quantity: number | null): quantity is number {

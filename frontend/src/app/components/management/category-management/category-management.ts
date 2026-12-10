@@ -1,5 +1,11 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { categoryModel } from '../../../models/category';
 import { CategoryService } from '../../../services/categoryService/category-service';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
@@ -10,13 +16,42 @@ import { PrimeUiModule } from '../../../prime-ui.module';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
+import { FormFieldError } from '../../form-field-error/form-field-error';
+
+interface CategoryFormValues {
+  name: string;
+  isActive: boolean;
+}
+
+type CategoryFormControls = {
+  [Key in keyof CategoryFormValues]: FormControl<CategoryFormValues[Key]>;
+};
 
 @Component({
   selector: 'app-category-management',
-  imports: [RouterLink, FormsModule, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search],
+  imports: [RouterLink, ReactiveFormsModule, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search, FormFieldError],
   templateUrl: './category-management.html',
 })
 export class CategoryManagement implements OnInit {
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  readonly categoryForm: FormGroup<CategoryFormControls> = this.formBuilder.group({
+    name: ['', [
+      Validators.required,
+      Validators.minLength(1),
+      Validators.maxLength(100),
+      Validators.pattern(/.*\S.*/),
+    ]],
+    isActive: this.formBuilder.control(true),
+  });
+  readonly fieldErrorMessages = {
+    name: {
+      required: 'validation.required',
+      minlength: 'validation.tooShort',
+      maxlength: 'validation.tooLong',
+      pattern: 'validation.invalidFormat',
+    },
+  };
+
   categories: categoryModel[] = [];
   searchTerm = '';
   loading = false;
@@ -27,8 +62,6 @@ export class CategoryManagement implements OnInit {
   loadError = '';
   actionError = '';
   actionSuccess = '';
-  formValue = { name: '', isActive: true };
-
   private readonly categoryService = inject(CategoryService);
 
   get filteredCategories(): categoryModel[] {
@@ -48,14 +81,14 @@ export class CategoryManagement implements OnInit {
 
   openAddForm(): void {
     this.editingId = null;
-    this.formValue = { name: '', isActive: true };
+    this.categoryForm.reset(this.emptyForm());
     this.clearMessages();
     this.formOpen = true;
   }
 
   openEditForm(category: categoryModel): void {
     this.editingId = category.id;
-    this.formValue = { name: category.name, isActive: category.isActive };
+    this.categoryForm.reset({ name: category.name, isActive: category.isActive });
     this.clearMessages();
     this.formOpen = true;
   }
@@ -68,16 +101,18 @@ export class CategoryManagement implements OnInit {
     this.editingId = null;
   }
 
-  saveCategory(form: Pick<NgForm, 'invalid'>): void {
-    if (form.invalid || this.saving) {
+  saveCategory(): void {
+    this.categoryForm.markAllAsTouched();
+    if (this.categoryForm.invalid || this.saving) {
       return;
     }
 
     this.saving = true;
     this.actionError = '';
+    const formValue = this.categoryForm.getRawValue();
     const request = this.editingId === null
-      ? this.categoryService.createCategory(this.formValue)
-      : this.categoryService.updateCategory(this.editingId, this.formValue);
+      ? this.categoryService.createCategory(formValue)
+      : this.categoryService.updateCategory(this.editingId, formValue);
 
     request.subscribe({
       next: (result) => {
@@ -160,5 +195,9 @@ export class CategoryManagement implements OnInit {
     this.actionError = '';
     this.actionSuccess = '';
     this.deleteConfirmationId = null;
+  }
+
+  private emptyForm(): CategoryFormValues {
+    return { name: '', isActive: true };
   }
 }

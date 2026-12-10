@@ -1,5 +1,13 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { presentModel } from '../../../models/present';
 import { Result } from '../../../models/result';
@@ -15,10 +23,40 @@ import { PrimeUiModule } from '../../../prime-ui.module';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
+import { FormFieldError } from '../../form-field-error/form-field-error';
+
+interface LotterySelectorValues {
+  lotteryId: number | null;
+}
+
+interface LotteryDateValues {
+  time: string;
+}
+
+type LotterySelectorControls = {
+  [Key in keyof LotterySelectorValues]: FormControl<LotterySelectorValues[Key]>;
+};
+
+type LotteryDateControls = {
+  [Key in keyof LotteryDateValues]: FormControl<LotteryDateValues[Key]>;
+};
+
+// Reject impossible calendar dates, not just malformed date strings.
+function validLotteryDate(control: AbstractControl<string>): ValidationErrors | null {
+  const value = control.value;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return { date: true };
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value
+    ? { date: true }
+    : null;
+}
 
 @Component({
   selector: 'app-winner-management',
-  imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search, FormFieldError],
   templateUrl: './winner-management.html',
   styleUrl: './winner-management.scss',
 })
@@ -26,13 +64,25 @@ export class WinnerManagement implements OnInit {
   private readonly presentService = inject(PresentService);
   private readonly lotteryService = inject(LotteryService);
   private readonly winnerService = inject(WinnerService);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+
+  readonly lotterySelectorForm: FormGroup<LotterySelectorControls> = this.formBuilder.group({
+    lotteryId: new FormControl<number | null>({ value: null, disabled: true }),
+  });
+  readonly lotteryDateForm: FormGroup<LotteryDateControls> = this.formBuilder.group({
+    time: this.formBuilder.control('', [Validators.required, validLotteryDate]),
+  });
+  readonly fieldErrorMessages = {
+    time: {
+      required: 'lottery.dateRequired',
+      date: 'lottery.dateRequired',
+    },
+  };
 
   presents: presentModel[] = [];
   lotteries: lotteryModel[] = [];
   openLottery: OpenLotteryModel | null = null;
-  selectedLotteryId: number | null = null;
   winnerSearchTerm = '';
-  lotteryDate = '';
   editingLotteryId: number | null = null;
   latestWinners: winnerResultModel[] = [];
   private winnerResults: winnerResultModel[] = [];
@@ -47,6 +97,22 @@ export class WinnerManagement implements OnInit {
   winnerResultsError = '';
   actionError = '';
   successMessage = '';
+
+  get selectedLotteryId(): number | null {
+    return this.lotterySelectorForm.controls.lotteryId.value;
+  }
+
+  set selectedLotteryId(value: number | null) {
+    this.lotterySelectorForm.controls.lotteryId.setValue(value);
+  }
+
+  get lotteryDate(): string {
+    return this.lotteryDateForm.controls.time.value;
+  }
+
+  set lotteryDate(value: string) {
+    this.lotteryDateForm.controls.time.setValue(value);
+  }
 
   ngOnInit(): void {
     this.loadPresents();
@@ -113,6 +179,8 @@ export class WinnerManagement implements OnInit {
     }
     this.editingLotteryId = null;
     this.lotteryDate = new Date().toISOString().slice(0, 10);
+    this.lotteryDateForm.markAsPristine();
+    this.lotteryDateForm.markAsUntouched();
     this.actionError = '';
     this.lotteryFormOpen = true;
   }
@@ -124,6 +192,8 @@ export class WinnerManagement implements OnInit {
     }
     this.editingLotteryId = lottery.id;
     this.lotteryDate = lottery.time;
+    this.lotteryDateForm.markAsPristine();
+    this.lotteryDateForm.markAsUntouched();
     this.actionError = '';
     this.lotteryFormOpen = true;
   }
@@ -135,25 +205,21 @@ export class WinnerManagement implements OnInit {
   }
 
   saveLottery(): void {
-    const parsedDate = new Date(`${this.lotteryDate}T00:00:00.000Z`);
-    if (
-      !this.lotteryDate ||
-      this.saving ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(this.lotteryDate) ||
-      Number.isNaN(parsedDate.getTime()) ||
-      parsedDate.toISOString().slice(0, 10) !== this.lotteryDate
-    ) {
+    this.lotteryDateForm.markAllAsTouched();
+    if (this.lotteryDateForm.invalid || this.saving) {
       this.actionError = 'lottery.dateRequired';
       return;
     }
 
     this.saving = true;
+    this.updateLotterySelectorAvailability();
     this.actionError = '';
     this.successMessage = '';
     const editingId = this.editingLotteryId;
+    const time = this.lotteryDate;
     const request = editingId === null
-      ? this.lotteryService.addLottery({ time: this.lotteryDate })
-      : this.lotteryService.updateLottery(editingId, { time: this.lotteryDate });
+      ? this.lotteryService.addLottery({ time })
+      : this.lotteryService.updateLottery(editingId, { time });
 
     request.subscribe({
       next: (response: Result<lotteryModel>) => {
@@ -161,6 +227,7 @@ export class WinnerManagement implements OnInit {
         if (!response.success || !savedLottery) {
           this.actionError = 'lottery.saveFailed';
           this.saving = false;
+          this.updateLotterySelectorAvailability();
           return;
         }
 
@@ -169,12 +236,14 @@ export class WinnerManagement implements OnInit {
         this.latestWinners = [];
         this.successMessage = editingId === null ? 'lottery.addSuccess' : 'lottery.updateSuccess';
         this.saving = false;
+        this.updateLotterySelectorAvailability();
         this.loadLotteries(savedLottery.id);
         this.loadOpenLottery();
       },
       error: (error: unknown) => {
         this.actionError = readHttpErrorMessage(error) ?? 'lottery.saveFailed';
         this.saving = false;
+        this.updateLotterySelectorAvailability();
         this.loadOpenLottery();
       },
     });
@@ -208,6 +277,7 @@ export class WinnerManagement implements OnInit {
     }
 
     this.processing = true;
+    this.updateLotterySelectorAvailability();
     this.actionError = '';
     this.successMessage = '';
     const lotteryId = this.openLottery?.lotteryId;
@@ -216,12 +286,14 @@ export class WinnerManagement implements OnInit {
         if (result.lotteryId !== lotteryId) {
           this.actionError = 'lottery.processFailed';
           this.processing = false;
+          this.updateLotterySelectorAvailability();
           return;
         }
 
         this.successMessage = 'lottery.processSuccess';
         this.processConfirmationOpen = false;
         this.processing = false;
+        this.updateLotterySelectorAvailability();
         this.loadWinnerResults();
         this.loadLotteries(lotteryId ?? undefined);
         this.loadOpenLottery();
@@ -229,6 +301,7 @@ export class WinnerManagement implements OnInit {
       error: (error: unknown) => {
         this.actionError = readHttpErrorMessage(error) ?? 'lottery.processFailed';
         this.processing = false;
+        this.updateLotterySelectorAvailability();
         this.loadLotteries(lotteryId ?? undefined);
         this.loadOpenLottery();
       },
@@ -257,6 +330,7 @@ export class WinnerManagement implements OnInit {
 
   private loadLotteries(preferredId?: number): void {
     this.loading = true;
+    this.updateLotterySelectorAvailability();
     this.loadError = '';
     this.lotteryService.getLotteries().subscribe({
       next: (response) => {
@@ -276,14 +350,27 @@ export class WinnerManagement implements OnInit {
           this.applyWinnerResults();
         }
         this.loading = false;
+        this.updateLotterySelectorAvailability();
       },
       error: () => {
         this.loadError = 'lottery.loadFailed';
         this.lotteries = [];
         this.selectedLotteryId = null;
         this.loading = false;
+        this.updateLotterySelectorAvailability();
       },
     });
+  }
+
+  private updateLotterySelectorAvailability(): void {
+    // Keep the select's reactive control state in sync with loading and draw operations.
+    const control = this.lotterySelectorForm.controls.lotteryId;
+    const shouldDisable = this.loading || this.lotteries.length === 0 || this.saving || this.processing;
+    if (shouldDisable && control.enabled) {
+      control.disable({ emitEvent: false });
+    } else if (!shouldDisable && control.disabled) {
+      control.enable({ emitEvent: false });
+    }
   }
 
   private loadWinnerResults(): void {

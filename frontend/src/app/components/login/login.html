@@ -11,30 +11,24 @@
     }
 
     <!-- Login Form -->
-    <form [formGroup]="loginForm" (ngSubmit)="login()" class="auth-form" [attr.aria-busy]="isLoading">
+    <form [formGroup]="loginForm" (ngSubmit)="login($event)" class="auth-form" [attr.aria-busy]="isLoading">
       <!-- Email Field -->
       <div class="form-group">
         <label for="email" class="form-label">{{ 'auth.email' | translate }}</label>
         <input
           id="email"
           type="email"
+          autocomplete="username"
           formControlName="email"
           class="form-input"
           [placeholder]="'auth.emailPlaceholder' | translate"
-          [disabled]="isLoading"
-          [attr.aria-invalid]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched ? 'true' : null"
-          [attr.aria-describedby]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched ? 'login-email-error' : null" pInputText
+          [attr.aria-invalid]="loginForm.controls.email.invalid && (loginForm.controls.email.touched || loginForm.controls.email.dirty) ? 'true' : null"
+          [attr.aria-describedby]="loginForm.controls.email.invalid && (loginForm.controls.email.touched || loginForm.controls.email.dirty) ? 'login-email-error' : null" pInputText
         />
-        @if (loginForm.get('email')?.invalid && loginForm.get('email')?.touched) {
-          <div id="login-email-error" class="error-message">
-            @if (loginForm.get('email')?.hasError('required')) {
-              <span>{{ 'auth.emailRequired' | translate }}</span>
-            }
-            @if (loginForm.get('email')?.hasError('email')) {
-              <span>{{ 'auth.emailInvalid' | translate }}</span>
-            }
-          </div>
-        }
+        <app-form-field-error
+          [control]="loginForm.controls.email"
+          [messages]="emailErrorMessages"
+          id="login-email-error" />
       </div>
 
       <!-- Password Field -->
@@ -43,30 +37,24 @@
         <input
           id="password"
           type="password"
+          autocomplete="current-password"
           formControlName="password"
           class="form-input"
           [placeholder]="'auth.passwordPlaceholder' | translate"
-          [disabled]="isLoading"
-          [attr.aria-invalid]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched ? 'true' : null"
-          [attr.aria-describedby]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched ? 'login-password-error' : null" pInputText
+          [attr.aria-invalid]="loginForm.controls.password.invalid && (loginForm.controls.password.touched || loginForm.controls.password.dirty) ? 'true' : null"
+          [attr.aria-describedby]="loginForm.controls.password.invalid && (loginForm.controls.password.touched || loginForm.controls.password.dirty) ? 'login-password-error' : null" pInputText
         />
-        @if (loginForm.get('password')?.invalid && loginForm.get('password')?.touched) {
-          <div id="login-password-error" class="error-message">
-            @if (loginForm.get('password')?.hasError('required')) {
-              <span>{{ 'auth.passwordRequired' | translate }}</span>
-            }
-            @if (loginForm.get('password')?.hasError('minlength')) {
-              <span>{{ 'auth.passwordMin' | translate }}</span>
-            }
-          </div>
-        }
+        <app-form-field-error
+          [control]="loginForm.controls.password"
+          [messages]="passwordErrorMessages"
+          id="login-password-error" />
       </div>
 
       <!-- Submit Button -->
       <button
         type="submit"
         class="auth-submit"
-        [disabled]="loginForm.invalid || isLoading" pButton>
+        [disabled]="isLoading" pButton>
         {{ isLoading ? ('auth.loggingIn' | translate) : ('auth.loginTitle' | translate) }}
       </button>
     </form>

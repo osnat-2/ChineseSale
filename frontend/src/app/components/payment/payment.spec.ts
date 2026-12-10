@@ -46,6 +46,46 @@ describe('Payment', () => {
     expect(component).toBeTruthy();
   });
 
+  it('keeps invalid payment submission enabled, shows all errors, and focuses the first invalid field', () => {
+    component.cards = [makeCard(1, 25)];
+    fixture.detectChanges();
+    const submitButton = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    const cardholderInput = fixture.nativeElement.querySelector(
+      '#cardholder-name',
+    ) as HTMLInputElement;
+    spyOn(cardholderInput, 'focus').and.callThrough();
+
+    expect(submitButton.disabled).toBeFalse();
+    submitButton.click();
+    fixture.detectChanges();
+
+    expect(cardholderInput.focus).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBe(4);
+    expect(cardService.processDevelopmentPayment).not.toHaveBeenCalled();
+
+    component.paying = true;
+    fixture.detectChanges();
+    expect(submitButton.disabled).toBeTrue();
+  });
+
+  it('keeps payment eligibility checks in the submit handler', () => {
+    component.cards = [makeCard(1, Number.NaN)];
+    fillValidPaymentDetails(component);
+    fixture.detectChanges();
+    const submitButton = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+
+    expect(submitButton.disabled).toBeFalse();
+    submitButton.click();
+    fixture.detectChanges();
+
+    expect(component.errorMessage).toBe('payment.amountUnavailable');
+    expect(cardService.processDevelopmentPayment).not.toHaveBeenCalled();
+  });
+
   it('submits validated card details with the displayed total and clears them afterward', () => {
     component.cards = [makeCard(1, 25), makeCard(1, 25), makeCard(2, 10)];
     component.cards[0].present!.categoryName = 'Books';
@@ -87,6 +127,27 @@ describe('Payment', () => {
     component.pay();
 
     expect(component.paymentForm.controls.cardNumber.invalid).toBeTrue();
+    expect(cardService.processDevelopmentPayment).not.toHaveBeenCalled();
+  });
+
+  it('moves input length rules into the form and reveals translated errors after submit', () => {
+    component.cards = [makeCard(1, 25)];
+    component.paymentForm.setValue({
+      cardholderName: '',
+      cardNumber: '1'.repeat(24),
+      expiration: `${new Date().getFullYear() + 1}-12`,
+      securityCode: '123',
+    });
+
+    fixture.detectChanges();
+    const form = fixture.nativeElement.querySelector('form.payment-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.paymentForm.controls.cardNumber.hasError('maxlength')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Enter a valid card number.'
+    );
     expect(cardService.processDevelopmentPayment).not.toHaveBeenCalled();
   });
 

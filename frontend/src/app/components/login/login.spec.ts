@@ -61,6 +61,35 @@ describe('Login', () => {
     expect(component).toBeTruthy();
   });
 
+  it('starts with untouched and pristine fields', () => {
+    expect(component.loginForm.untouched).toBeTrue();
+    expect(component.loginForm.pristine).toBeTrue();
+    expect(component.loginForm.controls.email.untouched).toBeTrue();
+    expect(component.loginForm.controls.email.pristine).toBeTrue();
+    expect(component.loginForm.controls.password.untouched).toBeTrue();
+    expect(component.loginForm.controls.password.pristine).toBeTrue();
+  });
+
+  it('keeps invalid submission enabled, shows all errors, and focuses the first invalid field', () => {
+    const submitButton = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    const emailInput = fixture.nativeElement.querySelector('#email') as HTMLInputElement;
+    spyOn(emailInput, 'focus').and.callThrough();
+
+    expect(submitButton.disabled).toBeFalse();
+    submitButton.click();
+    fixture.detectChanges();
+
+    expect(emailInput.focus).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBe(2);
+    expect(userService.login).not.toHaveBeenCalled();
+
+    component.isLoading = true;
+    fixture.detectChanges();
+    expect(submitButton.disabled).toBeTrue();
+  });
+
   for (const { role, expectedUrl } of [
     { role: 'User', expectedUrl: '/catalog' },
     { role: 'Donor', expectedUrl: '/personal-area' },
@@ -147,6 +176,21 @@ describe('Login', () => {
     expect(authService.getToken()).toBe('');
     expect(localStorage.getItem('authToken')).toBeNull();
     expect(component.errorMessage).toBe('auth.loginFailed');
+  });
+
+  it('uses the shared eight-character password minimum and shows field errors after submit', () => {
+    component.loginForm.setValue({ email: 'user@example.com', password: '1234567' });
+
+    expect(component.loginForm.invalid).toBeTrue();
+    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'Password must be at least 8 characters'
+    );
+    component.loginForm.setValue({ email: 'user@example.com', password: '12345678' });
+    expect(component.loginForm.valid).toBeTrue();
   });
 
   it('shows a translated rate-limit message using Retry-After seconds', () => {

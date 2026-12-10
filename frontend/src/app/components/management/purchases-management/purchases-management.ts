@@ -1,5 +1,11 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TagModule } from 'primeng/tag';
@@ -19,6 +25,8 @@ import { PresentService } from '../../../services/presentService/present-service
 import { UserManagementService } from '../../../services/userManagementService/user-management-service';
 import { LotteryService } from '../../../services/lotteryService/lottery-service';
 import { Search } from '../../search/search';
+import { FormFieldError } from '../../form-field-error/form-field-error';
+import { integerValidator } from '../../../validation/validators';
 
 interface PurchaseSummary {
   buyerId: number;
@@ -28,16 +36,20 @@ interface PurchaseSummary {
   statusKey: string;
 }
 
-interface PurchaseForm {
+interface PurchaseFormValues {
   userId: number | null;
   presentId: number | null;
-  quantity: number;
+  quantity: number | null;
+}
+
+type PurchaseFormControls = {
+  [Key in keyof PurchaseFormValues]: FormControl<PurchaseFormValues[Key]>;
 }
 
 @Component({
   selector: 'app-purchases-management',
   imports: [
-    FormsModule,
+    ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
     LocalizedCurrencyPipe,
@@ -47,6 +59,7 @@ interface PurchaseForm {
     TableModule,
     TagModule,
     Search,
+    FormFieldError,
   ],
   templateUrl: './purchases-management.html',
   styleUrl: './purchases-management.scss',
@@ -56,6 +69,25 @@ export class PurchasesManagement implements OnInit {
   private readonly userService = inject(UserManagementService);
   private readonly presentService = inject(PresentService);
   private readonly lotteryService = inject(LotteryService);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+
+  readonly purchaseForm: FormGroup<PurchaseFormControls> = this.formBuilder.group({
+    userId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    presentId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    quantity: new FormControl<number | null>(1, {
+      validators: [Validators.required, Validators.min(1), Validators.max(100), integerValidator],
+    }),
+  });
+  readonly fieldErrorMessages = {
+    userId: { required: 'validation.required' },
+    presentId: { required: 'validation.required' },
+    quantity: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+  };
 
   cards: AdminCard[] = [];
   users: managedUserModel[] = [];
@@ -74,8 +106,6 @@ export class PurchasesManagement implements OnInit {
   openLottery: OpenLotteryModel | null = null;
   openLotteryLoading = true;
   openLotteryError = false;
-  formValue: PurchaseForm = this.emptyForm();
-
   get filteredCards(): AdminCard[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();
     return query
@@ -165,7 +195,7 @@ export class PurchasesManagement implements OnInit {
 
   openAddForm(): void {
     this.loadOpenLottery();
-    this.formValue = this.emptyForm();
+    this.purchaseForm.reset(this.emptyForm());
     this.formOpen = true;
     this.optionsError = '';
     this.resetActionMessages();
@@ -179,13 +209,16 @@ export class PurchasesManagement implements OnInit {
     this.formOpen = false;
   }
 
-  addPurchase(form: Pick<NgForm, 'invalid'>): void {
+  addPurchase(): void {
+    this.purchaseForm.markAllAsTouched();
+    const { userId, presentId, quantity } = this.purchaseForm.getRawValue();
     if (
-      form.invalid ||
+      this.purchaseForm.invalid ||
       this.saving ||
       !this.canPurchase ||
-      this.formValue.userId === null ||
-      this.formValue.presentId === null
+      userId === null ||
+      presentId === null ||
+      quantity === null
     ) {
       return;
     }
@@ -194,9 +227,9 @@ export class PurchasesManagement implements OnInit {
     this.actionError = '';
     this.actionSuccess = '';
     this.cardService.addCardsForAdmin({
-      userId: this.formValue.userId,
-      presentId: this.formValue.presentId,
-      quantity: this.formValue.quantity,
+      userId,
+      presentId,
+      quantity,
     }).subscribe({
       next: (response) => {
         if (!response.success) {
@@ -305,7 +338,7 @@ export class PurchasesManagement implements OnInit {
     });
   }
 
-  private emptyForm(): PurchaseForm {
+  private emptyForm(): PurchaseFormValues {
     return { userId: null, presentId: null, quantity: 1 };
   }
 

@@ -1,6 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { presentModel } from '../../models/present';
 import { PresentService } from '../../services/presentService/present-service';
@@ -13,18 +19,44 @@ import { PresentImageUrlPipe } from '../../services/presentService/present-image
 import { PrimeUiModule } from '../../prime-ui.module';
 import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { OpenLotteryModel } from '../../models/lottery';
+import { FormFieldError } from '../form-field-error/form-field-error';
+import { integerValidator } from '../../validation/validators';
+
+interface DetailQuantityFormValues {
+  quantity: number | null;
+}
+
+type DetailQuantityFormControls = {
+  [Key in keyof DetailQuantityFormValues]: FormControl<DetailQuantityFormValues[Key]>;
+};
 
 @Component({
   selector: 'app-catalog-detail',
-  imports: [FormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, LocalizedNumberPipe, PresentImageUrlPipe, PrimeUiModule],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, LocalizedNumberPipe, PresentImageUrlPipe, PrimeUiModule, FormFieldError],
   templateUrl: './catalog-detail.html',
   styleUrl: './catalog-detail.scss'
 })
 export class CatalogDetail implements OnInit {
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  readonly quantityForm: FormGroup<DetailQuantityFormControls> = this.formBuilder.group({
+    quantity: new FormControl<number | null>(1, {
+      validators: [
+        Validators.required,
+        Validators.min(1),
+        Validators.max(100),
+        integerValidator,
+      ],
+    }),
+  });
+  readonly quantityErrorMessages = {
+    required: 'card.invalidQuantity',
+    min: 'card.invalidQuantity',
+    max: 'card.invalidQuantity',
+    integer: 'card.invalidQuantity',
+  };
   present: presentModel | null = null;
   loading = true;
   errorMessage = '';
-  quantity: number | null = 1;
   submitting = false;
   addSuccessMessage = '';
   addErrorMessage = '';
@@ -41,7 +73,8 @@ export class CatalogDetail implements OnInit {
   readonly isAuthenticated = inject(AuthService).isAuthenticated;
 
   get isQuantityValid(): boolean {
-    return this.isValidQuantity(this.quantity);
+    const control = this.quantityForm.controls.quantity;
+    return control.valid && this.isValidQuantity(control.value);
   }
 
   get canPurchase(): boolean {
@@ -49,14 +82,15 @@ export class CatalogDetail implements OnInit {
   }
 
   adjustQuantity(adjustment: -1 | 1): void {
-    const quantity = this.quantity;
+    const control = this.quantityForm.controls.quantity;
+    const quantity = control.value;
     if (!this.isValidQuantity(quantity)) {
       return;
     }
 
     const nextQuantity = quantity + adjustment;
     if (this.isValidQuantity(nextQuantity)) {
-      this.quantity = nextQuantity;
+      control.setValue(nextQuantity);
     }
   }
 
@@ -124,7 +158,7 @@ export class CatalogDetail implements OnInit {
   }
 
   addPresentToBasket(): void {
-    const quantity = this.quantity;
+    const quantity = this.quantityForm.controls.quantity.value;
     if (!this.present || !this.isAuthenticated() || !this.canPurchase ||
         this.submitting || !this.isValidQuantity(quantity)) {
       return;

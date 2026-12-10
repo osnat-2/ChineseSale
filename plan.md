@@ -1065,3 +1065,62 @@ Validation:
 - The two previously protected legacy backend assertions were updated only after the user's approval; the resulting backend suite passes.
 
 **Handoff:** Wait for explicit approval before applying Migration 1. After approval, Phase 2 may generate and show the separate migration that removes `Winner.PresentId` and `Winner.LotteryId`.
+
+## Typed Reactive Form Migration (2026-12-09)
+
+**Status:** Implemented and validated (2026-12-09).
+
+- Replace template-driven forms and remaining untyped auth groups with explicitly typed reactive forms created through `NonNullableFormBuilder`. Define a values interface for each form.
+- Exclude donor management at the user's request; it will be merged into user management separately.
+- Move HTML validation constraints into TypeScript without relaxing existing rules. Login's password minimum changes from four to the shared eight-character `PASSWORD_MIN_LENGTH`.
+- Use `formControlName` for PrimeNG selects and checkboxes, and remove all `ngModel`/`NgForm` usage in the scoped forms. Keep server calls, payload shapes, UX, and domain behavior unchanged.
+- Add a shared field-error component for consistent translated messages shown only when a control is touched or dirty.
+- Avoid reactive-form `[disabled]` bindings: disable/enable controls from TypeScript while retaining current busy-state behavior. The baseline development build passes; direct reactive-control bindings were found in login and registration, with profile and lottery-selector bindings to be converted alongside those forms.
+- No backend, model, migration, API, or service changes are in scope.
+
+### Exact application and test files
+
+- Shared validation display: `frontend/src/app/components/form-field-error/form-field-error.ts`, `form-field-error.html`, `form-field-error.scss`, and `form-field-error.spec.ts`.
+- Shared validators: `frontend/src/app/validation/validators.ts` (password/phone constants and the whole-number validator).
+- Translations: `frontend/src/app/i18n/translations.ts`.
+- Login: `frontend/src/app/components/login/login.ts`, `login.html`, and `login.spec.ts`.
+- Registration: `frontend/src/app/components/register/register.ts`, `register.html`, and `register.spec.ts`.
+- Payment: `frontend/src/app/components/payment/payment.ts`, `payment.html`, and `payment.spec.ts`.
+- Personal profile: `frontend/src/app/components/personal-area/personal-area.ts`, `personal-area.html`, and `personal-area.spec.ts`.
+- Catalog filters and quantities: `frontend/src/app/components/catalog/catalog.ts`, `catalog.html`, and `catalog.spec.ts`.
+- Catalog detail quantity: `frontend/src/app/components/catalog-detail/catalog-detail.ts`, `catalog-detail.html`, and `catalog-detail.spec.ts`.
+- User management: `frontend/src/app/components/management/user-management/user-management.ts`, `user-management.html`, and `user-management.spec.ts`.
+- Role management: `frontend/src/app/components/management/role-management/role-management.ts`, `role-management.html`, and `role-management.spec.ts`.
+- Category management: `frontend/src/app/components/management/category-management/category-management.ts`, `category-management.html`, and `category-management.spec.ts`.
+- Present management: `frontend/src/app/components/management/present-management/present-management.ts`, `present-management.html`, and `present-management.spec.ts`.
+- Purchase management: `frontend/src/app/components/management/purchases-management/purchases-management.ts`, `purchases-management.html`, and `purchases-management.spec.ts`.
+- Lottery management: `frontend/src/app/components/management/winner-management/winner-management.ts`, `winner-management.html`, and `winner-management.spec.ts`.
+- `plan.md`: record final implementation and validation results after completion.
+
+### Acceptance and validation
+
+- Preserve validation boundaries and existing API payloads, image upload requirements, catalog URL/search behavior, payment validation, profile save/cancel flow, and lottery date/selection/draw behavior.
+- Update each listed spec for typed controls and focused valid/invalid/touched-or-dirty cases.
+- Edit one file at a time and run `npm run build -- --configuration development` after each application file. Run the focused affected Angular specs and a final frontend scan for `ngModel`, `NgForm`, and untyped `FormGroup` usage.
+
+### Completion and validation
+
+- Converted the scoped forms to typed reactive `FormGroup`s, moved field constraints into TypeScript, and added touched/dirty translated field errors. Present image upload and lottery date validation retain their conditional/domain-specific rules.
+- Donor management remains template-driven by explicit user request; it is the only remaining frontend `ngModel`/`NgForm` use.
+- Development builds passed after each application component/template/spec update.
+- Full Angular test suite: 240 passed, 0 failed.
+- Final scan found no untyped `FormGroup` declarations and no reactive control `[disabled]` bindings.
+
+## Invalid Form Submit Accessibility (2026-12-10)
+
+**Status:** Implemented and validated.
+
+- Login, registration, payment, and profile-save submit buttons remain enabled for invalid forms and are disabled only while their relevant request is in flight.
+- Invalid submissions continue through `ngSubmit`, allowing the shared field-error component to reveal errors; the first invalid control is focused through a typed-form helper.
+- Payment eligibility remains enforced in the submit handler and reports the translated `payment.amountUnavailable` message when checkout data is not payable.
+- Updated all four component specs for invalid-submit behavior, first-invalid focus, and request-pending button state. No backend or shared error-component changes.
+
+### Validation
+
+- Full Angular test suite: 249 passed, 0 failed.
+- Scoped `git diff --check`: passed.

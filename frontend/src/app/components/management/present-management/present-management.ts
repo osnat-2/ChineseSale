@@ -1,5 +1,11 @@
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { categoryModel } from '../../../models/category';
 import { donorModel } from '../../../models/donor';
@@ -16,15 +22,24 @@ import { PrimeUiModule } from '../../../prime-ui.module';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
+import { FormFieldError } from '../../form-field-error/form-field-error';
+import { integerValidator } from '../../../validation/validators';
 
-interface PresentFormValue extends Omit<PresentInput, 'donorId' | 'categoryId'> {
+interface PresentFormValues extends Omit<PresentInput, 'donorId' | 'categoryId' | 'quantity' | 'price'> {
   donorId: number | null;
   categoryId: number | null;
+  quantity: number | null;
+  price: number | null;
+  imageFile: File | null;
+}
+
+type PresentFormControls = {
+  [Key in keyof PresentFormValues]: FormControl<PresentFormValues[Key]>;
 }
 
 @Component({
   selector: 'app-present-management',
-  imports: [FormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search, FormFieldError],
   templateUrl: './present-management.html',
   styleUrl: './present-management.scss',
 })
@@ -32,6 +47,59 @@ export class PresentManagement implements OnInit, OnDestroy {
   private readonly presentService = inject(PresentService);
   private readonly categoryService = inject(CategoryService);
   private readonly donorService = inject(DonorService);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+
+  readonly presentForm: FormGroup<PresentFormControls> = this.formBuilder.group({
+    name: ['', [
+      Validators.required,
+      Validators.minLength(1),
+      Validators.maxLength(100),
+      Validators.pattern(/.*\S.*/),
+    ]],
+    description: ['', [
+      Validators.required,
+      Validators.maxLength(2000),
+      Validators.pattern(/.*\S.*/),
+    ]],
+    donorId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    categoryId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    imageUrl: this.formBuilder.control(''),
+    imageFile: new FormControl<File | null>(null, { validators: [Validators.required] }),
+    quantity: new FormControl<number | null>(1, {
+      validators: [Validators.required, Validators.min(1), Validators.max(2147483647), integerValidator],
+    }),
+    price: new FormControl<number | null>(10, {
+      validators: [Validators.required, Validators.min(0), Validators.max(2147483647), integerValidator],
+    }),
+  });
+  readonly fieldErrorMessages = {
+    name: {
+      required: 'validation.required',
+      minlength: 'validation.tooShort',
+      maxlength: 'validation.tooLong',
+      pattern: 'validation.invalidFormat',
+    },
+    description: {
+      required: 'validation.required',
+      maxlength: 'validation.tooLong',
+      pattern: 'validation.invalidFormat',
+    },
+    donorId: { required: 'validation.required' },
+    categoryId: { required: 'validation.required' },
+    imageFile: { required: 'validation.required' },
+    quantity: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+    price: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+  };
 
   presents: presentModel[] = [];
   donors: donorModel[] = [];
@@ -48,8 +116,6 @@ export class PresentManagement implements OnInit, OnDestroy {
   referenceError = '';
   actionError = '';
   actionSuccess = '';
-  formValue = this.emptyForm();
-  selectedImageFile: File | null = null;
   private selectedImagePreviewUrl = '';
   private donorOptionsSource: donorModel[] | null = null;
   private donorOptionsSelectedId: number | null = null;
@@ -59,12 +125,13 @@ export class PresentManagement implements OnInit, OnDestroy {
   private categoryOptionsValue: Array<categoryModel & { disabled: boolean }> = [];
 
   get donorOptions() {
-    if (this.donorOptionsSource !== this.donors || this.donorOptionsSelectedId !== this.formValue.donorId) {
+    const selectedId = this.presentForm.controls.donorId.value;
+    if (this.donorOptionsSource !== this.donors || this.donorOptionsSelectedId !== selectedId) {
       this.donorOptionsSource = this.donors;
-      this.donorOptionsSelectedId = this.formValue.donorId;
+      this.donorOptionsSelectedId = selectedId;
       this.donorOptionsValue = this.donors.map((donor) => ({
         ...donor,
-        disabled: !donor.isActive && donor.id !== this.formValue.donorId,
+        disabled: !donor.isActive && donor.id !== selectedId,
       }));
     }
 
@@ -72,12 +139,13 @@ export class PresentManagement implements OnInit, OnDestroy {
   }
 
   get categoryOptions() {
-    if (this.categoryOptionsSource !== this.categories || this.categoryOptionsSelectedId !== this.formValue.categoryId) {
+    const selectedId = this.presentForm.controls.categoryId.value;
+    if (this.categoryOptionsSource !== this.categories || this.categoryOptionsSelectedId !== selectedId) {
       this.categoryOptionsSource = this.categories;
-      this.categoryOptionsSelectedId = this.formValue.categoryId;
+      this.categoryOptionsSelectedId = selectedId;
       this.categoryOptionsValue = this.categories.map((category) => ({
         ...category,
-        disabled: !category.isActive && category.id !== this.formValue.categoryId,
+        disabled: !category.isActive && category.id !== selectedId,
       }));
     }
 
@@ -85,11 +153,15 @@ export class PresentManagement implements OnInit, OnDestroy {
   }
 
   get imageIsRequired(): boolean {
-    return this.editingPresentId === null || !this.isLocalImageUrl(this.formValue.imageUrl);
+    return this.editingPresentId === null || !this.isLocalImageUrl(this.presentForm.controls.imageUrl.value);
   }
 
   get imagePreviewUrl(): string {
-    return this.selectedImagePreviewUrl || this.formValue.imageUrl;
+    return this.selectedImagePreviewUrl || this.presentForm.controls.imageUrl.value;
+  }
+
+  get selectedImageFile(): File | null {
+    return this.presentForm.controls.imageFile.value;
   }
 
   get filteredPresents(): presentModel[] {
@@ -106,8 +178,11 @@ export class PresentManagement implements OnInit, OnDestroy {
   }
 
   canAdjustPresentNumber(field: 'quantity' | 'price', adjustment: -1 | 1): boolean {
-    const currentValue = this.formValue[field];
+    const currentValue = this.presentForm.controls[field].value;
     const minimum = field === 'quantity' ? 1 : 0;
+    if (currentValue === null) {
+      return false;
+    }
     const nextValue = currentValue + adjustment;
     return Number.isInteger(currentValue) &&
       currentValue >= minimum &&
@@ -117,7 +192,10 @@ export class PresentManagement implements OnInit, OnDestroy {
 
   adjustPresentNumber(field: 'quantity' | 'price', adjustment: -1 | 1): void {
     if (this.canAdjustPresentNumber(field, adjustment)) {
-      this.formValue[field] += adjustment;
+      const currentValue = this.presentForm.controls[field].value;
+      if (currentValue !== null) {
+        this.presentForm.controls[field].setValue(currentValue + adjustment);
+      }
     }
   }
 
@@ -133,11 +211,12 @@ export class PresentManagement implements OnInit, OnDestroy {
   openAddForm(): void {
     this.clearSelectedImage();
     this.editingPresentId = null;
-    this.formValue = {
+    this.presentForm.reset({
       ...this.emptyForm(),
       donorId: this.donors.find((donor) => donor.isActive)?.id ?? null,
       categoryId: this.categories.find((category) => category.isActive)?.id ?? null,
-    };
+    });
+    this.updateImageFileValidator();
     this.resetActionMessages();
     this.formOpen = true;
   }
@@ -145,7 +224,7 @@ export class PresentManagement implements OnInit, OnDestroy {
   openEditForm(present: presentModel): void {
     this.clearSelectedImage();
     this.editingPresentId = present.id;
-    this.formValue = {
+    this.presentForm.reset({
       name: present.name,
       description: present.description,
       donorId: present.donorId,
@@ -153,7 +232,8 @@ export class PresentManagement implements OnInit, OnDestroy {
       imageUrl: present.imageUrl,
       quantity: present.quantity,
       price: present.price,
-    };
+    });
+    this.updateImageFileValidator();
     this.resetActionMessages();
     this.formOpen = true;
   }
@@ -189,21 +269,27 @@ export class PresentManagement implements OnInit, OnDestroy {
       return;
     }
 
-    this.selectedImageFile = file;
+    this.presentForm.controls.imageFile.setValue(file);
     this.selectedImagePreviewUrl = URL.createObjectURL(file);
   }
 
-  savePresent(form: Pick<NgForm, 'invalid'>): void {
-    if (form.invalid || this.saving || (this.imageIsRequired && !this.selectedImageFile)) {
+  savePresent(): void {
+    this.presentForm.markAllAsTouched();
+    if (this.presentForm.invalid || this.saving) {
       return;
     }
 
-    const donorId = this.formValue.donorId;
-    const categoryId = this.formValue.categoryId;
+    const donorId = this.presentForm.controls.donorId.value;
+    const categoryId = this.presentForm.controls.categoryId.value;
     if (donorId === null || categoryId === null) {
       this.actionError = 'management.referenceRequired';
       return;
     }
+    if (this.presentForm.controls.quantity.value === null || this.presentForm.controls.price.value === null) {
+      return;
+    }
+    const quantity = this.presentForm.controls.quantity.value;
+    const price = this.presentForm.controls.price.value;
 
     this.saving = true;
     this.actionError = '';
@@ -218,7 +304,7 @@ export class PresentManagement implements OnInit, OnDestroy {
             this.saving = false;
             return;
           }
-          this.writePresent(imageUrl, donorId, categoryId);
+          this.writePresent(imageUrl, donorId, categoryId, quantity, price);
         },
         error: () => {
           this.actionError = 'management.imageUploadFailed';
@@ -228,15 +314,19 @@ export class PresentManagement implements OnInit, OnDestroy {
       return;
     }
 
-    this.writePresent(this.formValue.imageUrl, donorId, categoryId);
+    this.writePresent(this.presentForm.controls.imageUrl.value, donorId, categoryId, quantity, price);
   }
 
-  private writePresent(imageUrl: string, donorId: number, categoryId: number): void {
+  private writePresent(imageUrl: string, donorId: number, categoryId: number, quantity: number, price: number): void {
+    const { name, description } = this.presentForm.getRawValue();
     const request: PresentInput = {
-      ...this.formValue,
+      name,
+      description,
       donorId,
       categoryId,
       imageUrl,
+      quantity,
+      price,
     };
     const write = this.editingPresentId === null
       ? this.presentService.addPresent(request)
@@ -371,13 +461,14 @@ export class PresentManagement implements OnInit, OnDestroy {
     this.loadFormReferences();
   }
 
-  private emptyForm(): PresentFormValue {
+  private emptyForm(): PresentFormValues {
     return {
       name: '',
       description: '',
       donorId: null,
       categoryId: null,
       imageUrl: '',
+      imageFile: null,
       quantity: 1,
       price: 10,
     };
@@ -392,7 +483,14 @@ export class PresentManagement implements OnInit, OnDestroy {
       URL.revokeObjectURL(this.selectedImagePreviewUrl);
     }
     this.selectedImagePreviewUrl = '';
-    this.selectedImageFile = null;
+    this.presentForm.controls.imageFile.setValue(null);
+  }
+
+  // An existing local image satisfies the image requirement; new or external-image presents need an upload.
+  private updateImageFileValidator(): void {
+    const control = this.presentForm.controls.imageFile;
+    control.setValidators(this.imageIsRequired ? [Validators.required] : []);
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   private resetActionMessages(): void {

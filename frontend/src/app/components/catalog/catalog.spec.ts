@@ -126,8 +126,7 @@ describe('Catalog', () => {
   it('keeps category and sort filters on the API request while search stays client-side', () => {
     component.search = '  handmade  ';
     component.categoryId = '2';
-    component.sortBy = 'price';
-    component.sortDirection = 'desc';
+    component.filterForm.setValue({ sortBy: 'price', sortDirection: 'desc' });
 
     component.loadPresents();
 
@@ -185,8 +184,7 @@ describe('Catalog', () => {
   it('clears only the search query and reapplies the other selected filters', () => {
     component.search = 'handmade';
     component.categoryId = '2';
-    component.sortBy = 'price';
-    component.sortDirection = 'desc';
+    component.filterForm.setValue({ sortBy: 'price', sortDirection: 'desc' });
     fixture.detectChanges();
 
     const clearSearchButton = fixture.nativeElement.querySelector(
@@ -200,8 +198,8 @@ describe('Catalog', () => {
 
     expect(component.search).toBe('');
     expect(component.categoryId).toBe('2');
-    expect(component.sortBy).toBe('price');
-    expect(component.sortDirection).toBe('desc');
+    expect(component.filterForm.controls.sortBy.value).toBe('price');
+    expect(component.filterForm.controls.sortDirection.value).toBe('desc');
     expect(presentService.getAllPresents).toHaveBeenCalledWith({
       categoryId: 2,
       sortBy: 'price',
@@ -304,7 +302,7 @@ describe('Catalog', () => {
     fixture.detectChanges();
     expect(component.quantityFor(7)).toBe(1);
 
-    component.quantities[7] = component.maximumQuantity;
+    component.quantityFormFor(7).controls.quantity.setValue(component.maximumQuantity);
     fixture.detectChanges();
     expect(buttons[1].disabled).toBeTrue();
     component.adjustQuantity(7, 1);
@@ -328,7 +326,7 @@ describe('Catalog', () => {
     isAuthenticated.set(true);
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(7)] }));
     component.loadPresents();
-    component.quantities[7] = 4;
+    component.quantityFormFor(7).controls.quantity.setValue(4);
     fixture.detectChanges();
 
     const card = fixture.nativeElement.querySelector('.present-card') as HTMLElement;
@@ -341,12 +339,17 @@ describe('Catalog', () => {
     isAuthenticated.set(true);
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [createPresent(7)] }));
     component.loadPresents();
-    component.quantities[7] = 101;
+    component.quantityFormFor(7).controls.quantity.setValue(101);
+    component.quantityFormFor(7).controls.quantity.markAsTouched();
     fixture.detectChanges();
 
     const card = fixture.nativeElement.querySelector('.present-card') as HTMLElement;
+    const form = card.querySelector('form.purchase-controls') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
     expect((card.querySelector('.purchase-controls button[type="submit"]') as HTMLButtonElement).disabled).toBeTrue();
-    expect(card.querySelector('.purchase-controls .quantity-error')?.textContent).toContain(
+    expect(card.querySelector('.purchase-controls .field-error')?.textContent).toContain(
       'Choose a quantity from 1 to 100.'
     );
   });

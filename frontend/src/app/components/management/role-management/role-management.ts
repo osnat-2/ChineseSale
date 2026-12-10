@@ -1,5 +1,11 @@
 import { Component, inject } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { roleModel } from '../../../models/role';
 import { RoleInput, RoleService } from '../../../services/roleService/role-service';
@@ -10,14 +16,42 @@ import { PrimeUiModule } from '../../../prime-ui.module';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
+import { FormFieldError } from '../../form-field-error/form-field-error';
+
+interface RoleFormValues {
+  name: RoleInput['name'];
+  description: RoleInput['description'];
+  isActive: RoleInput['isActive'];
+}
+
+type RoleFormControls = {
+  [Key in keyof RoleFormValues]: FormControl<RoleFormValues[Key]>;
+};
 
 @Component({
   selector: 'app-role-management',
-  imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, TagModule, Search, FormFieldError],
   templateUrl: './role-management.html',
 })
 export class RoleManagement {
   private readonly roleService = inject(RoleService);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+
+  readonly roleForm: FormGroup<RoleFormControls> = this.formBuilder.group({
+    name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
+    description: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
+    isActive: this.formBuilder.control(true),
+  });
+  readonly fieldErrorMessages = {
+    name: {
+      required: 'validation.required',
+      pattern: 'validation.invalidFormat',
+    },
+    description: {
+      required: 'validation.required',
+      pattern: 'validation.invalidFormat',
+    },
+  };
 
   roles: roleModel[] = [];
   searchTerm = '';
@@ -29,8 +63,6 @@ export class RoleManagement {
   loadError = '';
   actionError = '';
   actionSuccess = '';
-  formValue: RoleInput = this.emptyForm();
-
   get filteredRoles(): roleModel[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();
     return query
@@ -50,7 +82,7 @@ export class RoleManagement {
 
   openAddForm(): void {
     this.editingId = null;
-    this.formValue = this.emptyForm();
+    this.roleForm.reset(this.emptyForm());
     this.clearMessages();
     this.formOpen = true;
   }
@@ -60,11 +92,11 @@ export class RoleManagement {
       return;
     }
     this.editingId = role.id;
-    this.formValue = {
+    this.roleForm.reset({
       name: role.name,
       description: role.description,
       isActive: role.isActive,
-    };
+    });
     this.clearMessages();
     this.formOpen = true;
   }
@@ -81,15 +113,17 @@ export class RoleManagement {
     return ['user', 'donor', 'admin'].includes(role.name.trim().toLowerCase());
   }
 
-  saveRole(form: Pick<NgForm, 'invalid'>): void {
-    if (form.invalid || this.saving) {
+  saveRole(): void {
+    this.roleForm.markAllAsTouched();
+    if (this.roleForm.invalid || this.saving) {
       return;
     }
     this.saving = true;
     this.actionError = '';
+    const formValue = this.roleForm.getRawValue();
     const request = this.editingId === null
-      ? this.roleService.createRole(this.formValue)
-      : this.roleService.updateRole(this.editingId, this.formValue);
+      ? this.roleService.createRole(formValue)
+      : this.roleService.updateRole(this.editingId, formValue);
     request.subscribe({
       next: (result) => {
         if (!result.success) {
@@ -172,7 +206,7 @@ export class RoleManagement {
     });
   }
 
-  private emptyForm(): RoleInput {
+  private emptyForm(): RoleFormValues {
     return { name: '', description: '', isActive: true };
   }
 

@@ -1,5 +1,11 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { managedUserModel } from '../../../models/managed-user';
 import { roleModel } from '../../../models/role';
@@ -18,25 +24,76 @@ import { hasApiResponseMessage } from '../../../models/api-message';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { Search } from '../../search/search';
 import { PASSWORD_MIN_LENGTH, PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../../validation/validators';
+import { FormFieldError } from '../../form-field-error/form-field-error';
 
-interface ManagedUserForm extends Omit<ManagedUserCreate, 'roleId'> {
+interface ManagedUserFormValues extends Omit<ManagedUserCreate, 'roleId'> {
   roleId: number | null;
   isActive: boolean;
 }
 
+type ManagedUserFormControls = {
+  [Key in keyof ManagedUserFormValues]: FormControl<ManagedUserFormValues[Key]>;
+};
+
 @Component({
   selector: 'app-user-management',
-  imports: [FormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, SelectModule, TagModule, Search],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, SelectModule, TagModule, Search, FormFieldError],
   templateUrl: './user-management.html',
 })
 export class UserManagement implements OnInit {
   private readonly userService = inject(UserManagementService);
   private readonly roleService = inject(RoleService);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
 
-  readonly passwordMinLength = PASSWORD_MIN_LENGTH;
-  readonly phoneMinLength = PHONE_MIN_LENGTH;
-  readonly phoneMaxLength = PHONE_MAX_LENGTH;
-  readonly phonePattern = PHONE_PATTERN;
+  readonly userForm: FormGroup<ManagedUserFormControls> = this.formBuilder.group({
+    name: ['', [
+      Validators.required,
+      Validators.minLength(2),
+      Validators.maxLength(100),
+      Validators.pattern(/.*\S.*/),
+    ]],
+    phone: ['', [
+      Validators.required,
+      Validators.minLength(PHONE_MIN_LENGTH),
+      Validators.maxLength(PHONE_MAX_LENGTH),
+      Validators.pattern(PHONE_PATTERN),
+    ]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
+    password: ['', [
+      Validators.required,
+      Validators.minLength(PASSWORD_MIN_LENGTH),
+      Validators.maxLength(72),
+    ]],
+    roleId: new FormControl<number | null>(null, { validators: [Validators.required] }),
+    isActive: this.formBuilder.control<boolean>(true),
+  });
+  readonly fieldErrorMessages = {
+    name: {
+      required: 'validation.required',
+      minlength: 'validation.tooShort',
+      maxlength: 'validation.tooLong',
+      pattern: 'validation.invalidFormat',
+    },
+    phone: {
+      required: 'auth.phoneRequired',
+      minlength: 'auth.phoneMin',
+      maxlength: 'validation.tooLong',
+      pattern: 'validation.invalidFormat',
+    },
+    email: {
+      required: 'auth.emailRequired',
+      email: 'auth.emailInvalid',
+      maxlength: 'validation.tooLong',
+    },
+    password: {
+      required: 'auth.passwordRequired',
+      minlength: 'auth.passwordMinLength',
+      maxlength: 'validation.tooLong',
+    },
+    roleId: {
+      required: 'validation.required',
+    },
+  };
 
   users: managedUserModel[] = [];
   roles: roleModel[] = [];
@@ -49,7 +106,6 @@ export class UserManagement implements OnInit {
   loadError = '';
   actionError = '';
   actionSuccess = '';
-  formValue = this.emptyForm();
   private roleOptionsSource: roleModel[] | null = null;
   private roleOptionsValue: Array<roleModel & { disabled: boolean }> = [];
 
@@ -83,24 +139,23 @@ export class UserManagement implements OnInit {
 
   openAddForm(): void {
     this.editingId = null;
-    this.formValue = {
-      ...this.emptyForm(),
-      roleId: this.roles.find((role) => role.isActive)?.id ?? null,
-    };
+    this.userForm.enable({ emitEvent: false });
+    this.userForm.reset(this.emptyForm(this.roles.find((role) => role.isActive)?.id ?? null));
     this.clearMessages();
     this.formOpen = true;
   }
 
   openEditForm(user: managedUserModel): void {
     this.editingId = user.id;
-    this.formValue = {
+    this.userForm.reset({
       name: user.name,
       phone: user.phone,
       email: user.email,
       password: '',
       roleId: user.roleId,
       isActive: user.isActive,
-    };
+    });
+    this.userForm.controls.password.disable({ emitEvent: false });
     this.clearMessages();
     this.formOpen = true;
   }
@@ -111,14 +166,16 @@ export class UserManagement implements OnInit {
     }
     this.formOpen = false;
     this.editingId = null;
+    this.userForm.enable({ emitEvent: false });
   }
 
-  saveUser(form: Pick<NgForm, 'invalid'>): void {
-    if (form.invalid || this.saving || this.formValue.roleId === null) {
+  saveUser(): void {
+    this.userForm.markAllAsTouched();
+    if (this.userForm.invalid || this.saving || this.userForm.controls.roleId.value === null) {
       return;
     }
 
-    const roleId = this.formValue.roleId;
+    const roleId = this.userForm.controls.roleId.value;
     this.saving = true;
     this.actionError = '';
     const request = this.editingId === null
@@ -217,17 +274,17 @@ export class UserManagement implements OnInit {
   }
 
   private createPayload(roleId: number): ManagedUserCreate {
-    const { name, phone, email, password } = this.formValue;
+    const { name, phone, email, password } = this.userForm.getRawValue();
     return { name, phone, email, password, roleId };
   }
 
   private updatePayload(roleId: number): ManagedUserUpdate {
-    const { name, phone, email, isActive } = this.formValue;
+    const { name, phone, email, isActive } = this.userForm.getRawValue();
     return { name, phone, email, roleId, isActive };
   }
 
-  private emptyForm(): ManagedUserForm {
-    return { name: '', phone: '', email: '', password: '', roleId: null, isActive: true };
+  private emptyForm(roleId: number | null = null): ManagedUserFormValues {
+    return { name: '', phone: '', email: '', password: '', roleId, isActive: true };
   }
 
   private clearMessages(): void {

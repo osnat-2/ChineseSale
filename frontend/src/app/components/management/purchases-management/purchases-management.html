@@ -34,7 +34,7 @@
       titleId="purchase-form-title"
       [busy]="saving"
       (dismiss)="closeForm()">
-      <form #purchaseForm="ngForm" class="management-form" (ngSubmit)="addPurchase(purchaseForm)">
+      <form [formGroup]="purchaseForm" class="management-form" (ngSubmit)="addPurchase()">
         @if (actionError) {
           <p class="state-message error" role="alert">{{ actionError | translate }}</p>
         }
@@ -69,12 +69,17 @@
           } @else {
             <label>
               {{ 'management.buyer' | translate }}
-              <select name="userId" [(ngModel)]="formValue.userId" required cdkFocusInitial>
+              <select
+                formControlName="userId"
+                [attr.aria-invalid]="purchaseForm.controls.userId.invalid && (purchaseForm.controls.userId.touched || purchaseForm.controls.userId.dirty)"
+                [attr.aria-describedby]="purchaseForm.controls.userId.invalid && (purchaseForm.controls.userId.touched || purchaseForm.controls.userId.dirty) ? 'purchase-buyer-error' : null"
+                cdkFocusInitial>
                 <option [ngValue]="null" disabled>{{ 'management.selectBuyer' | translate }}</option>
                 @for (user of users; track user.id) {
                   <option [ngValue]="user.id">{{ user.name }}</option>
                 }
               </select>
+              <app-form-field-error id="purchase-buyer-error" [control]="purchaseForm.controls.userId" [messages]="fieldErrorMessages.userId" />
             </label>
           }
           @if (presents.length === 0) {
@@ -82,25 +87,27 @@
           } @else {
             <label>
               {{ 'management.present' | translate }}
-              <select name="presentId" [(ngModel)]="formValue.presentId" required>
+              <select
+                formControlName="presentId"
+                [attr.aria-invalid]="purchaseForm.controls.presentId.invalid && (purchaseForm.controls.presentId.touched || purchaseForm.controls.presentId.dirty)"
+                [attr.aria-describedby]="purchaseForm.controls.presentId.invalid && (purchaseForm.controls.presentId.touched || purchaseForm.controls.presentId.dirty) ? 'purchase-present-error' : null">
                 <option [ngValue]="null" disabled>{{ 'management.selectPresent' | translate }}</option>
                 @for (present of presents; track present.id) {
                   <option [ngValue]="present.id">{{ present.name }} — {{ present.price | localizedCurrency:'ILS' }}</option>
                 }
               </select>
+              <app-form-field-error id="purchase-present-error" [control]="purchaseForm.controls.presentId" [messages]="fieldErrorMessages.presentId" />
             </label>
           }
           <label>
             {{ 'management.cardQuantity' | translate }}
             <input
-              name="quantity"
               type="number"
-              [(ngModel)]="formValue.quantity"
-              required
-              min="1"
-              max="100"
-              step="1"
+              formControlName="quantity"
+              [attr.aria-invalid]="purchaseForm.controls.quantity.invalid && (purchaseForm.controls.quantity.touched || purchaseForm.controls.quantity.dirty)"
+              [attr.aria-describedby]="purchaseForm.controls.quantity.invalid && (purchaseForm.controls.quantity.touched || purchaseForm.controls.quantity.dirty) ? 'purchase-quantity-error' : null"
               pInputText>
+            <app-form-field-error id="purchase-quantity-error" [control]="purchaseForm.controls.quantity" [messages]="fieldErrorMessages.quantity" />
           </label>
         }
         <div class="form-actions">

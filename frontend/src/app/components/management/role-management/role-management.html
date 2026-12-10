@@ -29,21 +29,31 @@
       titleId="role-form-title"
       [busy]="saving"
       (dismiss)="closeForm()">
-      <form #roleForm="ngForm" class="management-form" (ngSubmit)="saveRole(roleForm)">
+      <form [formGroup]="roleForm" class="management-form" (ngSubmit)="saveRole()">
         @if (actionError) {
           <p class="state-message error" role="alert">{{ actionError | translate }}</p>
         }
         <label>
           {{ 'management.name' | translate }}
-          <input name="name" [(ngModel)]="formValue.name" required pattern=".*\S.*" cdkFocusInitial pInputText>
+          <input
+            formControlName="name"
+            [attr.aria-invalid]="roleForm.controls.name.invalid && (roleForm.controls.name.touched || roleForm.controls.name.dirty)"
+            [attr.aria-describedby]="roleForm.controls.name.invalid && (roleForm.controls.name.touched || roleForm.controls.name.dirty) ? 'role-name-error' : null"
+            cdkFocusInitial pInputText>
+          <app-form-field-error id="role-name-error" [control]="roleForm.controls.name" [messages]="fieldErrorMessages.name" />
         </label>
         <label>
           {{ 'management.description' | translate }}
-          <textarea name="description" [(ngModel)]="formValue.description" required pattern=".*\S.*" rows="3" pTextarea></textarea>
+          <textarea
+            formControlName="description"
+            [attr.aria-invalid]="roleForm.controls.description.invalid && (roleForm.controls.description.touched || roleForm.controls.description.dirty)"
+            [attr.aria-describedby]="roleForm.controls.description.invalid && (roleForm.controls.description.touched || roleForm.controls.description.dirty) ? 'role-description-error' : null"
+            rows="3" pTextarea></textarea>
+          <app-form-field-error id="role-description-error" [control]="roleForm.controls.description" [messages]="fieldErrorMessages.description" />
         </label>
         @if (editingId !== null) {
           <label class="checkbox-label">
-            <p-checkbox inputId="role-active" name="isActive" [(ngModel)]="formValue.isActive" [binary]="true" />
+            <p-checkbox inputId="role-active" formControlName="isActive" [binary]="true" />
             <span>{{ 'management.active' | translate }}</span>
           </label>
         }

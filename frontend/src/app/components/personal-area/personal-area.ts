@@ -1,5 +1,11 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -18,6 +24,8 @@ import { PrimeUiModule } from '../../prime-ui.module';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
 import { PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
+import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
+import { FormFieldError } from '../form-field-error/form-field-error';
 
 interface PersonalCardSummary {
   presentId: number;
@@ -31,23 +39,63 @@ interface PersonalCardSummary {
   cards: cardModel[];
 }
 
+interface ProfileFormValues {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+type ProfileFormControls = {
+  [Key in keyof ProfileFormValues]: FormControl<ProfileFormValues[Key]>;
+};
+
 @Component({
   selector: 'app-personal-area',
-  imports: [FormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, PrimeUiModule, CardModule, TagModule],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, PrimeUiModule, CardModule, TagModule, FormFieldError],
   templateUrl: './personal-area.html',
   styleUrl: './personal-area.scss',
 })
 export class PersonalArea implements OnInit {
-  readonly phoneMinLength = PHONE_MIN_LENGTH;
-  readonly phoneMaxLength = PHONE_MAX_LENGTH;
-  readonly phonePattern = PHONE_PATTERN;
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  readonly profileForm: FormGroup<ProfileFormControls> = this.formBuilder.group({
+    name: ['', [
+      Validators.required,
+      Validators.minLength(2),
+      Validators.maxLength(100),
+      Validators.pattern(/.*\S.*/),
+    ]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
+    phone: ['', [
+      Validators.required,
+      Validators.minLength(PHONE_MIN_LENGTH),
+      Validators.maxLength(PHONE_MAX_LENGTH),
+      Validators.pattern(PHONE_PATTERN),
+    ]],
+  });
+  readonly fieldErrorMessages = {
+    name: {
+      required: 'personal.invalidName',
+      minlength: 'personal.invalidName',
+      maxlength: 'personal.invalidName',
+      pattern: 'personal.invalidName',
+    },
+    email: {
+      required: 'personal.invalidEmail',
+      email: 'personal.invalidEmail',
+      maxlength: 'personal.invalidEmail',
+    },
+    phone: {
+      required: 'personal.invalidPhone',
+      minlength: 'personal.invalidPhone',
+      maxlength: 'personal.invalidPhone',
+      pattern: 'personal.invalidPhone',
+    },
+  };
 
   profile: UserProfile = { name: '', email: '', phone: '' };
-  profileDraft: UserProfile = { ...this.profile };
   profileLoading = true;
   profileSaving = false;
   profileEditing = false;
-  profileSubmitted = false;
   profileLoadError = '';
   profileActionError = '';
   profileSuccessMessage = '';
@@ -181,7 +229,7 @@ export class PersonalArea implements OnInit {
         }
 
         this.profile = profile;
-        this.profileDraft = { ...profile };
+        this.profileForm.setValue(profile);
         this.profileLoading = false;
       },
       error: (error: unknown) => {
@@ -196,8 +244,7 @@ export class PersonalArea implements OnInit {
       return;
     }
 
-    this.profileDraft = { ...this.profile };
-    this.profileSubmitted = false;
+    this.profileForm.setValue(this.profile);
     this.profileActionError = '';
     this.profileSuccessMessage = '';
     this.profileEditing = true;
@@ -208,25 +255,35 @@ export class PersonalArea implements OnInit {
       return;
     }
 
-    this.profileDraft = { ...this.profile };
-    this.profileSubmitted = false;
+    this.profileForm.setValue(this.profile);
+    this.profileForm.enable({ emitEvent: false });
     this.profileActionError = '';
     this.profileEditing = false;
   }
 
-  saveProfile(form: NgForm): void {
-    this.profileSubmitted = true;
-    if (form.invalid || this.profileSaving) {
+  saveProfile(submitEvent?: Event): void {
+    if (this.profileSaving) {
+      return;
+    }
+
+    this.profileForm.markAllAsTouched();
+    if (this.profileForm.invalid) {
+      if (submitEvent) {
+        focusFirstInvalidControl(this.profileForm, submitEvent);
+      }
       return;
     }
 
     this.profileSaving = true;
+    // Disable the profile controls in TypeScript while saving to avoid reactive-form disabled bindings.
+    this.profileForm.disable({ emitEvent: false });
     this.profileActionError = '';
     this.profileSuccessMessage = '';
+    const formValue = this.profileForm.getRawValue();
     const updatedProfile = {
-      name: this.profileDraft.name.trim(),
-      phone: this.profileDraft.phone.trim(),
-      email: this.profileDraft.email.trim()
+      name: formValue.name.trim(),
+      phone: formValue.phone.trim(),
+      email: formValue.email.trim()
     };
 
     this.userService.updateMyProfile(updatedProfile).subscribe({
@@ -236,19 +293,21 @@ export class PersonalArea implements OnInit {
           this.profileActionError =
             readApiResponseMessage(response)?.message ?? 'personal.profileUpdateFailed';
           this.profileSaving = false;
+          this.profileForm.enable({ emitEvent: false });
           return;
         }
 
         this.profile = profile;
-        this.profileDraft = { ...profile };
+        this.profileForm.setValue(profile);
+        this.profileForm.enable({ emitEvent: false });
         this.profileEditing = false;
-        this.profileSubmitted = false;
         this.profileSuccessMessage = 'personal.profileUpdated';
         this.profileSaving = false;
       },
       error: (error: unknown) => {
         this.profileActionError = readHttpErrorMessage(error) ?? 'personal.profileUpdateFailed';
         this.profileSaving = false;
+        this.profileForm.enable({ emitEvent: false });
       }
     });
   }

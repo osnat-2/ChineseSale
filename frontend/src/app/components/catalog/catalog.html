@@ -19,7 +19,11 @@
     <p class="state" role="status">{{ 'lottery.noOpenPurchases' | translate }}</p>
   }
 
-  <form class="filters" (ngSubmit)="applyFilters()" [attr.aria-label]="'catalog.filters' | translate">
+  <form
+    class="filters"
+    [formGroup]="filterForm"
+    (ngSubmit)="applyFilters()"
+    [attr.aria-label]="'catalog.filters' | translate">
     <div class="catalog-search-field" [attr.aria-busy]="loading">
       <label for="catalog-search">{{ 'catalog.search' | translate }}</label>
       <div class="catalog-search-control">
@@ -37,18 +41,18 @@
     </div>
     <label id="catalog-sort-label">
       {{ 'catalog.sortBy' | translate }}
-      <p-select inputId="catalog-sort-by" ariaLabelledBy="catalog-sort-label" name="sortBy" [options]="[
+      <p-select inputId="catalog-sort-by" ariaLabelledBy="catalog-sort-label" formControlName="sortBy" [options]="[
           { label: ('catalog.name' | translate), value: 'name' },
           { label: ('catalog.price' | translate), value: 'price' }
-        ]" optionLabel="label" optionValue="value" [(ngModel)]="sortBy" />
+        ]" optionLabel="label" optionValue="value" />
     </label>
     <label id="catalog-direction-label">
       {{ 'catalog.direction' | translate }}
-      <p-select inputId="catalog-sort-direction" ariaLabelledBy="catalog-direction-label" name="sortDirection"
+      <p-select inputId="catalog-sort-direction" ariaLabelledBy="catalog-direction-label" formControlName="sortDirection"
         [options]="[
           { label: ('catalog.ascending' | translate), value: 'asc' },
           { label: ('catalog.descending' | translate), value: 'desc' }
-        ]" optionLabel="label" optionValue="value" [(ngModel)]="sortDirection" />
+        ]" optionLabel="label" optionValue="value" />
     </label>
     <div class="filter-actions">
       <button type="submit" [disabled]="loading" pButton>{{ 'catalog.apply' | translate }}</button>
@@ -118,7 +122,10 @@
         </div>
       </a>
       @if (isAuthenticated()) {
-        <form class="purchase-controls" [attr.aria-busy]="addingPresentId === present.id"
+        <form
+          class="purchase-controls"
+          [formGroup]="quantityFormFor(present.id)"
+          [attr.aria-busy]="addingPresentId === present.id"
           (ngSubmit)="addPresentToBasket(present)">
         <div class="quantity-control">
           <!-- <label [for]="'catalog-quantity-' + present.id">
@@ -128,8 +135,9 @@
             <button type="button" [disabled]="!isQuantityValid(present.id) || quantityFor(present.id) === 1"
               [attr.aria-label]="'catalog.decreaseQuantityFor' | translate:{name: present.name}"
               (click)="adjustQuantity(present.id, -1)" pButton>-</button>
-            <input [id]="'catalog-quantity-' + present.id" type="number" [name]="'quantity-' + present.id" min="1"
-              [max]="maximumQuantity" step="1" [(ngModel)]="quantities[present.id]" required
+            <input [id]="'catalog-quantity-' + present.id" type="number" formControlName="quantity"
+              [attr.aria-invalid]="quantityFormFor(present.id).controls.quantity.invalid && (quantityFormFor(present.id).controls.quantity.touched || quantityFormFor(present.id).controls.quantity.dirty)"
+              [attr.aria-describedby]="quantityFormFor(present.id).controls.quantity.invalid && (quantityFormFor(present.id).controls.quantity.touched || quantityFormFor(present.id).controls.quantity.dirty) ? 'catalog-quantity-error-' + present.id : null"
               [attr.aria-label]="'catalog.quantityFor' | translate:{name: present.name}" pInputText />
             <button type="button"
               [disabled]="!isQuantityValid(present.id) || quantityFor(present.id) === maximumQuantity"
@@ -137,11 +145,10 @@
               (click)="adjustQuantity(present.id, 1)" pButton>+</button>
           </div>
         </div>
-        @if (!isQuantityValid(present.id)) {
-          <p class="quantity-error">
-            {{ 'card.invalidQuantity' | translate }}
-          </p>
-        }
+        <app-form-field-error
+          [id]="'catalog-quantity-error-' + present.id"
+          [control]="quantityFormFor(present.id).controls.quantity"
+          [messages]="quantityErrorMessages" />
         @if (addCardErrorPresentId === present.id && addCardErrorMessage) {
           <p class="quantity-error" role="alert">
             {{ addCardErrorMessage | translate }}

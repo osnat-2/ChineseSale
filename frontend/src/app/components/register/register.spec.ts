@@ -51,6 +51,26 @@ describe('Register', () => {
     expect(component).toBeTruthy();
   });
 
+  it('keeps invalid submission enabled, shows all errors, and focuses the first invalid field', () => {
+    const submitButton = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    const nameInput = fixture.nativeElement.querySelector('#name') as HTMLInputElement;
+    spyOn(nameInput, 'focus').and.callThrough();
+
+    expect(submitButton.disabled).toBeFalse();
+    submitButton.click();
+    fixture.detectChanges();
+
+    expect(nameInput.focus).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBe(4);
+    expect(userService.register).not.toHaveBeenCalled();
+
+    component.isSubmitting = true;
+    fixture.detectChanges();
+    expect(submitButton.disabled).toBeTrue();
+  });
+
   it('preserves the interrupted route when registration succeeds', fakeAsync(() => {
     returnUrl = '/payment';
     userService.register.and.returnValue(of({ success: true, message: null, data: null }));
@@ -85,6 +105,15 @@ describe('Register', () => {
       password: '12345678',
     });
     expect(component.registerForm.valid).toBeTrue();
+  });
+
+  it('marks invalid fields touched and shows their translated validation message', () => {
+    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.registerForm.controls.name.touched).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('Name is required');
   });
 
   it('shows the specific server message when the email already exists', () => {

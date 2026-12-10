@@ -143,10 +143,23 @@ describe('RoleManagement', () => {
   it('creates custom roles and refreshes authoritative role data', () => {
     roleService.createRole.and.returnValue(of({ success: true, message: null, data: [] }));
     component.openAddForm();
-    component.formValue = { name: 'Auditor', description: 'Audit access', isActive: true };
-    component.saveRole({ invalid: false });
-    expect(roleService.createRole).toHaveBeenCalledWith(component.formValue);
+    component.roleForm.setValue({ name: 'Auditor', description: 'Audit access', isActive: true });
+    component.saveRole();
+    expect(roleService.createRole).toHaveBeenCalledWith({
+      name: 'Auditor',
+      description: 'Audit access',
+      isActive: true,
+    });
     expect(roleService.getAllRoles).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not create a role when the typed form is invalid', () => {
+    component.openAddForm();
+
+    component.saveRole();
+
+    expect(roleService.createRole).not.toHaveBeenCalled();
+    expect(component.roleForm.controls.name.touched).toBeTrue();
   });
 });
 

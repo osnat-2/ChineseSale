@@ -23,6 +23,16 @@ export const englishTranslations = {
     error: 'Error',
     dismiss: 'Dismiss',
   },
+  validation: {
+    required: 'This field is required.',
+    tooShort: 'This value is too short.',
+    tooLong: 'This value is too long.',
+    email: 'Enter a valid email address.',
+    tooSmall: 'This value is below the minimum.',
+    tooLarge: 'This value exceeds the maximum.',
+    invalidFormat: 'Enter a valid format.',
+    invalid: 'Enter a valid value.',
+  },
   home: {
     eyebrow: 'A little chance. A meaningful gift.',
     title: 'Find a present worth winning',
@@ -504,6 +514,9 @@ export const englishTranslations = {
     editPresent: 'Edit present',
     editWinner: 'Edit winner',
   },
+  footer: {
+    rights: 'All rights reserved.',
+  },
 } as const;
 
 export const hebrewTranslations = {
@@ -530,6 +543,16 @@ export const hebrewTranslations = {
     success: 'הצלחה',
     error: 'שגיאה',
     dismiss: 'סגירה',
+  },
+  validation: {
+    required: 'זהו שדה חובה.',
+    tooShort: 'הערך קצר מדי.',
+    tooLong: 'הערך ארוך מדי.',
+    email: 'הזינו כתובת אימייל תקינה.',
+    tooSmall: 'הערך קטן מהמינימום.',
+    tooLarge: 'הערך גדול מהמקסימום.',
+    invalidFormat: 'הזינו ערך בפורמט תקין.',
+    invalid: 'הזינו ערך תקין.',
   },
   home: {
     eyebrow: 'סיכוי קטן. מתנה משמעותית.',
@@ -1011,5 +1034,8 @@ export const hebrewTranslations = {
     editDonor: 'עריכת תורם',
     editPresent: 'עריכת מתנה',
     editWinner: 'עריכת זוכה',
+  },
+  footer: {
+    rights: 'כל הזכויות שמורות.',
   },
 } as const;

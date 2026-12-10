@@ -90,18 +90,18 @@ describe('PresentManagement', () => {
     quantityButtons[1].click();
     priceButtons[0].click();
     fixture.detectChanges();
-    expect(component.formValue.quantity).toBe(2);
-    expect(component.formValue.price).toBe(9);
+    expect(component.presentForm.controls.quantity.value).toBe(2);
+    expect(component.presentForm.controls.price.value).toBe(9);
 
-    component.formValue.quantity = component.maximumPresentValue;
-    component.formValue.price = 0;
+    component.presentForm.controls.quantity.setValue(component.maximumPresentValue);
+    component.presentForm.controls.price.setValue(0);
     fixture.detectChanges();
     expect(quantityButtons[1].disabled).toBeTrue();
     expect(priceButtons[0].disabled).toBeTrue();
     component.adjustPresentNumber('quantity', 1);
     component.adjustPresentNumber('price', -1);
-    expect(component.formValue.quantity).toBe(component.maximumPresentValue);
-    expect(component.formValue.price).toBe(0);
+    expect(component.presentForm.controls.quantity.value).toBe(component.maximumPresentValue);
+    expect(component.presentForm.controls.price.value).toBe(0);
   });
 
   it('shows update and delete actions for every present', () => {
@@ -144,11 +144,11 @@ describe('PresentManagement', () => {
       quantity: 1,
       price: 10,
     };
-    component.formValue = input;
-    component.editingPresentId = 1;
+    component.openEditForm(makePresent());
+    component.presentForm.setValue({ ...input, imageFile: null });
     presentService.updatePresent.and.returnValue(of({ success: true, message: null, data: null }));
 
-    component.savePresent({ invalid: false });
+    component.savePresent();
 
     expect(presentService.updatePresent).toHaveBeenCalledWith(1, input);
     expect(presentService.getAllPresents).toHaveBeenCalledTimes(2);
@@ -157,16 +157,17 @@ describe('PresentManagement', () => {
   it('uploads a selected image before saving a new present', () => {
     const image = new File(['png image bytes'], 'gift.png', { type: 'image/png' });
     const imageUrl = '/uploads/presents/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png';
-    component.formValue = {
+    component.openAddForm();
+    component.presentForm.setValue({
       name: 'Gift Basket',
       description: 'A basket',
       donorId: 3,
       categoryId: 2,
       imageUrl: '',
+      imageFile: image,
       quantity: 1,
       price: 10,
-    };
-    component.selectedImageFile = image;
+    });
     presentService.uploadPresentImage.and.returnValue(of({
       success: true,
       message: null,
@@ -174,15 +175,27 @@ describe('PresentManagement', () => {
     }));
     presentService.addPresent.and.returnValue(of({ success: true, message: null, data: null }));
 
-    component.savePresent({ invalid: false });
+    component.savePresent();
 
     expect(presentService.uploadPresentImage).toHaveBeenCalledWith(image);
     expect(presentService.addPresent).toHaveBeenCalledWith({
-      ...component.formValue,
+      name: 'Gift Basket',
+      description: 'A basket',
       donorId: 3,
       categoryId: 2,
       imageUrl,
+      quantity: 1,
+      price: 10,
     });
+  });
+
+  it('does not save a present when the typed form is invalid', () => {
+    component.openAddForm();
+
+    component.savePresent();
+
+    expect(presentService.addPresent).not.toHaveBeenCalled();
+    expect(component.presentForm.controls.name.touched).toBeTrue();
   });
 
   it('requires a replacement upload when editing a present with an external image URL', () => {

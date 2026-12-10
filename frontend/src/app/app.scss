@@ -10,11 +10,18 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
   text-align: center;
+}
 
-  .footer-copyright-icon {
-    color: var(--color-accent);
-    font-size: 1.1em;
-  }
+.footer-copy {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.footer-copyright {
+  color: var(--color-accent);
+  font-size: 1.1em;
 }
 
 :host {

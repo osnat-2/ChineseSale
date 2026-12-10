@@ -42,19 +42,29 @@
       titleId="present-form-title"
       [busy]="saving"
       (dismiss)="closeForm()">
-    <form #presentForm="ngForm" class="management-form" (ngSubmit)="savePresent(presentForm)">
+    <form [formGroup]="presentForm" class="management-form" (ngSubmit)="savePresent()">
         @if (actionError) {
           <p class="state-message error" role="alert">{{ actionError | translate }}</p>
         }
 
         <label>
           {{ 'management.name' | translate }}
-          <input name="name" [(ngModel)]="formValue.name" required minlength="1" maxlength="100" pattern=".*\S.*" cdkFocusInitial pInputText>
+          <input
+            formControlName="name"
+            [attr.aria-invalid]="presentForm.controls.name.invalid && (presentForm.controls.name.touched || presentForm.controls.name.dirty)"
+            [attr.aria-describedby]="presentForm.controls.name.invalid && (presentForm.controls.name.touched || presentForm.controls.name.dirty) ? 'present-name-error' : null"
+            cdkFocusInitial pInputText>
+          <app-form-field-error id="present-name-error" [control]="presentForm.controls.name" [messages]="fieldErrorMessages.name" />
         </label>
 
         <label>
           {{ 'management.description' | translate }}
-          <textarea name="description" [(ngModel)]="formValue.description" required maxlength="2000" pattern=".*\S.*" rows="4" pTextarea></textarea>
+          <textarea
+            formControlName="description"
+            [attr.aria-invalid]="presentForm.controls.description.invalid && (presentForm.controls.description.touched || presentForm.controls.description.dirty)"
+            [attr.aria-describedby]="presentForm.controls.description.invalid && (presentForm.controls.description.touched || presentForm.controls.description.dirty) ? 'present-description-error' : null"
+            rows="4" pTextarea></textarea>
+          <app-form-field-error id="present-description-error" [control]="presentForm.controls.description" [messages]="fieldErrorMessages.description" />
         </label>
 
         <label id="present-donor-label">
@@ -62,14 +72,14 @@
           <p-select
             inputId="present-donor-id"
             ariaLabelledBy="present-donor-label"
-            name="donorId"
+            formControlName="donorId"
             [options]="donorOptions"
             optionLabel="name"
             optionValue="id"
             optionDisabled="disabled"
             [placeholder]="'management.chooseDonor' | translate"
-            [(ngModel)]="formValue.donorId"
-            required>
+            [attr.aria-invalid]="presentForm.controls.donorId.invalid && (presentForm.controls.donorId.touched || presentForm.controls.donorId.dirty)"
+            [attr.aria-describedby]="presentForm.controls.donorId.invalid && (presentForm.controls.donorId.touched || presentForm.controls.donorId.dirty) ? 'present-donor-error' : null">
             <ng-template #item let-donor>
               {{ donor.name }}{{ donor.isActive ? '' : ' (' + ('management.inactive' | translate) + ')' }}
             </ng-template>
@@ -77,6 +87,7 @@
               {{ donor.name }}{{ donor.isActive ? '' : ' (' + ('management.inactive' | translate) + ')' }}
             </ng-template>
           </p-select>
+          <app-form-field-error id="present-donor-error" [control]="presentForm.controls.donorId" [messages]="fieldErrorMessages.donorId" />
         </label>
 
         <label id="present-category-label">
@@ -84,19 +95,20 @@
           <p-select
             inputId="present-category-id"
             ariaLabelledBy="present-category-label"
-            name="categoryId"
+            formControlName="categoryId"
             [options]="categoryOptions"
             optionLabel="name"
             optionValue="id"
             optionDisabled="disabled"
             [placeholder]="'management.chooseCategory' | translate"
-            [(ngModel)]="formValue.categoryId"
-            required>
+            [attr.aria-invalid]="presentForm.controls.categoryId.invalid && (presentForm.controls.categoryId.touched || presentForm.controls.categoryId.dirty)"
+            [attr.aria-describedby]="presentForm.controls.categoryId.invalid && (presentForm.controls.categoryId.touched || presentForm.controls.categoryId.dirty) ? 'present-category-error' : null">
             <ng-template #item let-category>
               {{ category.name }}
             </ng-template>
             <ng-template #selectedItem let-category>{{ category.name }}</ng-template>
           </p-select>
+          <app-form-field-error id="present-category-error" [control]="presentForm.controls.categoryId" [messages]="fieldErrorMessages.categoryId" />
         </label>
 
         <label>
@@ -105,9 +117,9 @@
             name="presentImage"
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            [required]="imageIsRequired"
             (change)="onImageSelected($event)">
         </label>
+        <app-form-field-error id="present-image-error" [control]="presentForm.controls.imageFile" [messages]="fieldErrorMessages.imageFile" />
         <p>{{ 'management.imageUploadHint' | translate }}</p>
         @if (imagePreviewUrl) {
           <img
@@ -125,13 +137,20 @@
                 [disabled]="!canAdjustPresentNumber('quantity', -1)"
                 [attr.aria-label]="'management.decreaseQuantity' | translate"
                 (click)="adjustPresentNumber('quantity', -1)" pButton>-</button>
-              <input id="present-quantity" name="quantity" type="number" [(ngModel)]="formValue.quantity" required min="1" [max]="maximumPresentValue" step="1" pInputText>
+              <input
+                id="present-quantity"
+                type="number"
+                formControlName="quantity"
+                [attr.aria-invalid]="presentForm.controls.quantity.invalid && (presentForm.controls.quantity.touched || presentForm.controls.quantity.dirty)"
+                [attr.aria-describedby]="presentForm.controls.quantity.invalid && (presentForm.controls.quantity.touched || presentForm.controls.quantity.dirty) ? 'present-quantity-error' : null"
+                pInputText>
               <button
                 type="button"
                 [disabled]="!canAdjustPresentNumber('quantity', 1)"
                 [attr.aria-label]="'management.increaseQuantity' | translate"
                 (click)="adjustPresentNumber('quantity', 1)" pButton>+</button>
             </div>
+            <app-form-field-error id="present-quantity-error" [control]="presentForm.controls.quantity" [messages]="fieldErrorMessages.quantity" />
           </div>
           <div class="numeric-field">
             <label for="present-price">{{ 'management.price' | translate }}</label>
@@ -141,13 +160,20 @@
                 [disabled]="!canAdjustPresentNumber('price', -1)"
                 [attr.aria-label]="'management.decreasePrice' | translate"
                 (click)="adjustPresentNumber('price', -1)" pButton>-</button>
-              <input id="present-price" name="price" type="number" [(ngModel)]="formValue.price" required min="0" [max]="maximumPresentValue" step="1" pInputText>
+              <input
+                id="present-price"
+                type="number"
+                formControlName="price"
+                [attr.aria-invalid]="presentForm.controls.price.invalid && (presentForm.controls.price.touched || presentForm.controls.price.dirty)"
+                [attr.aria-describedby]="presentForm.controls.price.invalid && (presentForm.controls.price.touched || presentForm.controls.price.dirty) ? 'present-price-error' : null"
+                pInputText>
               <button
                 type="button"
                 [disabled]="!canAdjustPresentNumber('price', 1)"
                 [attr.aria-label]="'management.increasePrice' | translate"
                 (click)="adjustPresentNumber('price', 1)" pButton>+</button>
             </div>
+            <app-form-field-error id="present-price-error" [control]="presentForm.controls.price" [messages]="fieldErrorMessages.price" />
           </div>
         </div>
         <p>{{ 'management.quantityHint' | translate }}</p>
@@ -170,7 +196,7 @@
         }
 
         <div class="form-actions">
-          <button type="submit" class="primary-action" [disabled]="presentForm.invalid || (imageIsRequired && !selectedImageFile) || saving || loadingReferences || !donors.length || !categories.length" pButton>
+          <button type="submit" class="primary-action" [disabled]="presentForm.invalid || saving || loadingReferences || !donors.length || !categories.length" pButton>
             {{ (saving ? 'management.saving' : 'management.save') | translate }}
           </button>
           <button type="button" class="secondary-action" [disabled]="saving" (click)="closeForm()" pButton>

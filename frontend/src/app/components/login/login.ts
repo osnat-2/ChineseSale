@@ -1,15 +1,34 @@
 import { Component, inject } from '@angular/core';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UserService } from '../../services/userService/user-service';
 import { AuthService } from '../../services/authService/auth-service';
 import { PrimeUiModule } from '../../prime-ui.module';
 import { HttpErrorResponse } from '@angular/common/http';
+import { PASSWORD_MIN_LENGTH } from '../../validation/validators';
+import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
+import { FormFieldError } from '../form-field-error/form-field-error';
+
+interface LoginFormValues {
+  email: string;
+  password: string;
+}
+
+// Map each value type to a matching FormControl so the form stays statically typed.
+type LoginFormControls = {
+  [Key in keyof LoginFormValues]: FormControl<LoginFormValues[Key]>;
+};
 
 @Component({
   selector: 'app-login',
-  imports: [RouterLink, ReactiveFormsModule, TranslatePipe, PrimeUiModule],
+  imports: [RouterLink, ReactiveFormsModule, TranslatePipe, PrimeUiModule, FormFieldError],
   templateUrl: './login.html',
   styleUrl: '../auth.scss',
 })
@@ -17,31 +36,39 @@ export class Login {
   userService: UserService = inject(UserService);
   router: Router = inject(Router);
   route: ActivatedRoute = inject(ActivatedRoute);
-  fb: FormBuilder = inject(FormBuilder);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
   authService: AuthService = inject(AuthService);
 
-  loginForm!: FormGroup;
+  readonly loginForm: FormGroup<LoginFormControls> = this.formBuilder.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)]],
+  });
+  readonly emailErrorMessages = {
+    required: 'auth.emailRequired',
+    email: 'auth.emailInvalid',
+  };
+  readonly passwordErrorMessages = {
+    required: 'auth.passwordRequired',
+    minlength: 'auth.passwordMinLength',
+  };
   errorMessage: string = '';
   errorMessageParams: Record<string, string | number> = {};
   isLoading: boolean = false;
-
-  ngOnInit(): void {
-    this.initializeForm();
-  }
-
-  initializeForm(): void {
-    this.loginForm = this.fb.group({
-      email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(4)]],
-    });
-  }
 
   get returnUrl(): string | null {
     return this.route.snapshot.queryParamMap.get('returnUrl');
   }
 
-  login(): void {
+  login(submitEvent?: Event): void {
+    if (this.isLoading) {
+      return;
+    }
+
     if (this.loginForm.invalid) {
+      this.loginForm.markAllAsTouched();
+      if (submitEvent) {
+        focusFirstInvalidControl(this.loginForm, submitEvent);
+      }
       this.errorMessage = 'auth.invalidForm';
       return;
     }
@@ -49,11 +76,14 @@ export class Login {
     this.errorMessage = '';
     this.errorMessageParams = {};
     this.isLoading = true;
+    // Disable the group in TypeScript while the request is pending instead of binding disabled in the template.
+    this.loginForm.disable({ emitEvent: false });
 
-    const { email, password } = this.loginForm.value;
+    const { email, password } = this.loginForm.getRawValue();
     this.userService.login({ email, password }).subscribe({
       next: (response) => {
         this.isLoading = false;
+        this.loginForm.enable({ emitEvent: false });
         if (response.success !== true || typeof response.message !== 'string') {
           this.authService.clearToken();
           this.errorMessage = 'auth.loginFailed';
@@ -74,6 +104,7 @@ export class Login {
       },
       error: (error: unknown) => {
         this.isLoading = false;
+        this.loginForm.enable({ emitEvent: false });
         this.authService.clearToken();
         if (error instanceof HttpErrorResponse && error.status === 429) {
           const retryAfter = this.getRetryAfterSeconds(error);

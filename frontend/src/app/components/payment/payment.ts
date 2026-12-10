@@ -5,6 +5,7 @@ import {
   AbstractControl,
   FormControl,
   FormGroup,
+  NonNullableFormBuilder,
   ReactiveFormsModule,
   ValidationErrors,
   Validators,
@@ -17,6 +18,8 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { LocalizedCurrencyPipe } from '../../i18n/localized-currency.pipe';
 import { environment } from '../../../environments/environment';
 import { hasApiResponseMessage, readHttpErrorCode } from '../../models/api-message';
+import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
+import { FormFieldError } from '../form-field-error/form-field-error';
 
 interface CheckoutGroup {
   presentId: number;
@@ -26,9 +29,20 @@ interface CheckoutGroup {
   subtotal: number | null;
 }
 
+interface PaymentFormValues {
+  cardholderName: string;
+  cardNumber: string;
+  expiration: string;
+  securityCode: string;
+}
+
+type PaymentFormControls = {
+  [Key in keyof PaymentFormValues]: FormControl<PaymentFormValues[Key]>;
+};
+
 @Component({
   selector: 'app-payment',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PrimeUiModule],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PrimeUiModule, FormFieldError],
   templateUrl: './payment.html',
   styleUrl: './payment.scss',
 })
@@ -39,29 +53,45 @@ export class Payment implements OnInit {
   paying = false;
   errorMessage = '';
   successMessage = '';
-  readonly paymentForm = new FormGroup({
-    cardholderName: new FormControl('', {
-      nonNullable: true,
-      validators: [
-        Validators.required,
-        Validators.pattern(/\S/),
-        Validators.minLength(2),
-        Validators.maxLength(100),
-      ],
-    }),
-    cardNumber: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, validateCardNumber],
-    }),
-    expiration: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, validateExpiration],
-    }),
-    securityCode: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^\d{3,4}$/)],
-    }),
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  // Keep the form non-nullable while preserving the card-specific checks on their individual controls.
+  readonly paymentForm: FormGroup<PaymentFormControls> = this.formBuilder.group({
+    cardholderName: ['', [
+      Validators.required,
+      Validators.pattern(/\S/),
+      Validators.minLength(2),
+      Validators.maxLength(100),
+    ]],
+    cardNumber: ['', [Validators.required, Validators.maxLength(23), validateCardNumber]],
+    expiration: ['', [Validators.required, validateExpiration]],
+    securityCode: ['', [
+      Validators.required,
+      Validators.pattern(/^\d{3,4}$/),
+      Validators.maxLength(4),
+    ]],
   });
+  readonly fieldErrorMessages = {
+    cardholderName: {
+      required: 'payment.cardholderNameInvalid',
+      pattern: 'payment.cardholderNameInvalid',
+      minlength: 'payment.cardholderNameInvalid',
+      maxlength: 'payment.cardholderNameInvalid',
+    },
+    cardNumber: {
+      required: 'payment.cardNumberInvalid',
+      maxlength: 'payment.cardNumberInvalid',
+      cardNumber: 'payment.cardNumberInvalid',
+    },
+    expiration: {
+      required: 'payment.expirationInvalid',
+      expiration: 'payment.expirationInvalid',
+    },
+    securityCode: {
+      required: 'payment.securityCodeInvalid',
+      pattern: 'payment.securityCodeInvalid',
+      maxlength: 'payment.securityCodeInvalid',
+    },
+  };
   private readonly cardService = inject(CardService);
 
   ngOnInit(): void {
@@ -115,10 +145,19 @@ export class Payment implements OnInit {
     return Array.from(groups.values());
   }
 
-  pay(): void {
-    if (!this.developmentPaymentsEnabled || !this.canPay || this.paying) return;
+  pay(submitEvent?: Event): void {
+    if (!this.developmentPaymentsEnabled || this.loading || this.paying) return;
     this.paymentForm.markAllAsTouched();
-    if (this.paymentForm.invalid) return;
+    if (this.paymentForm.invalid) {
+      if (submitEvent) {
+        focusFirstInvalidControl(this.paymentForm, submitEvent);
+      }
+      return;
+    }
+    if (!this.canPay) {
+      this.errorMessage = 'payment.amountUnavailable';
+      return;
+    }
 
     const form = this.paymentForm.getRawValue();
     const [year, month] = form.expiration.split('-').map(Number);

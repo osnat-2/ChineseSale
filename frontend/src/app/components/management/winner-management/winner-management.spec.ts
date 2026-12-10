@@ -206,4 +206,15 @@ describe('WinnerManagement', () => {
 
     expect(component.actionError).toBe('Another open lottery already exists.');
   });
+
+  it('rejects impossible dates through the typed lottery date form', () => {
+    component.openAddLottery();
+    component.lotteryDateForm.controls.time.setValue('2026-02-30');
+
+    component.saveLottery();
+
+    expect(lotteryService.addLottery).not.toHaveBeenCalled();
+    expect(component.lotteryDateForm.controls.time.touched).toBeTrue();
+    expect(component.actionError).toBe('lottery.dateRequired');
+  });
 });
