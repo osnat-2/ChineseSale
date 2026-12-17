@@ -71,8 +71,8 @@ describe('CatalogDetail', () => {
   it('reports an invalid detail id without requesting the API', () => {
     routeSnapshot.paramMap = convertToParamMap({ id: 'invalid' });
     fixture.detectChanges();
-    expect(component.loading).toBe(false);
-    expect(component.errorMessage).toBe('detail.notFound');
+    expect(component.loading()).toBe(false);
+    expect(component.errorMessage()).toBe('detail.notFound');
     expect(fixture.nativeElement.textContent).toContain('This present could not be found.');
     expect(presentService.getPresentById).not.toHaveBeenCalled();
 
@@ -92,7 +92,7 @@ describe('CatalogDetail', () => {
     (fixture.nativeElement.querySelector('.state-error button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(component.present?.id).toBe(7);
+    expect(component.present()?.id).toBe(7);
     expect(fixture.nativeElement.querySelector('.state-error')).toBeNull();
   });
 
@@ -100,7 +100,7 @@ describe('CatalogDetail', () => {
     isAuthenticated.set(true);
     fixture.detectChanges();
     showPresent();
-    const quantityInput = fixture.nativeElement.querySelector('input[name="quantity"]') as HTMLInputElement;
+    const quantityInput = fixture.nativeElement.querySelector('#detail-quantity') as HTMLInputElement;
     quantityInput.value = '3';
     quantityInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -108,7 +108,7 @@ describe('CatalogDetail', () => {
     fixture.detectChanges();
 
     expect(cardService.addCard).toHaveBeenCalledWith({ presentId: 7, quantity: 3 });
-    expect(component.addSuccessMessage).toBe('');
+    expect(component.addSuccessMessage()).toBe('');
   });
 
   it('does not show the purchase action to anonymous visitors', () => {
@@ -124,7 +124,7 @@ describe('CatalogDetail', () => {
     fixture.detectChanges();
     showPresent();
 
-    expect(component.canPurchase).toBeFalse();
+    expect(component.canPurchase()).toBeFalse();
     expect((fixture.nativeElement.querySelector('.detail-purchase > button') as HTMLButtonElement).disabled)
       .toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('No lottery is open for ticket purchases right now.');
@@ -139,16 +139,16 @@ describe('CatalogDetail', () => {
     expect(buttons[0].disabled).toBeTrue();
     buttons[1].click();
     fixture.detectChanges();
-    expect(component.quantity).toBe(2);
+    expect(component.quantityForm.controls.quantity.value).toBe(2);
     buttons[0].click();
     fixture.detectChanges();
-    expect(component.quantity).toBe(1);
+    expect(component.quantityForm.controls.quantity.value).toBe(1);
 
-    component.quantity = component.maximumQuantity;
+    component.quantityForm.controls.quantity.setValue(component.maximumQuantity);
     fixture.detectChanges();
     expect(buttons[1].disabled).toBeTrue();
     component.adjustQuantity(1);
-    expect(component.quantity).toBe(component.maximumQuantity);
+    expect(component.quantityForm.controls.quantity.value).toBe(component.maximumQuantity);
   });
 
   it('shows the API-provided category name for the present', () => {
@@ -168,7 +168,7 @@ describe('CatalogDetail', () => {
     expect(image.getAttribute('src')).toBe('assets/present-placeholder.svg');
   });
 
-  it('shows a translated fallback when adding from a present detail fails', () => {
+  it('shows the server error message when adding from a present detail fails', () => {
     isAuthenticated.set(true);
     cardService.addCard.and.returnValue(
       throwError(() => new HttpErrorResponse({ error: 'This present is no longer available.' }))
@@ -178,9 +178,8 @@ describe('CatalogDetail', () => {
     (fixture.nativeElement.querySelector('.detail-purchase > button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'The card could not be added. Please try again.'
-    );
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('This present is no longer available.');
   });
 
   it('disables the detail action while the add request is pending', () => {
@@ -203,9 +202,11 @@ describe('CatalogDetail', () => {
   });
 
   function showPresent(): void {
-    component.present = createPresent();
-    component.loading = false;
-    component.errorMessage = '';
+    const present = createPresent();
+    component.present.set(present);
+    component.quantityForm.controls.presentId.setValue(present.id);
+    component.loading.set(false);
+    component.errorMessage.set('');
     fixture.detectChanges();
   }
 });

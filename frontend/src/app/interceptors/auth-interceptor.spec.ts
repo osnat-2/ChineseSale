@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../services/authService/auth-service';
 import { authInterceptor } from './auth-interceptor';
+import { environment } from '../../environments/environment';
 
 function createToken(): string {
   const encode = (value: string) =>
@@ -39,23 +40,19 @@ describe('authInterceptor', () => {
   afterEach(() => httpTestingController.verify());
 
   it('attaches the token to authenticated API requests', () => {
-    httpClient.get('https://localhost:7142/api/present/getAllPresents').subscribe();
+    const url = `${environment.apiUrl}present/getAllPresents`;
+    httpClient.get(url).subscribe();
 
-    const request = httpTestingController.expectOne(
-      'https://localhost:7142/api/present/getAllPresents',
-    );
+    const request = httpTestingController.expectOne(url);
     expect(request.request.headers.get('Authorization')).toBe(`Bearer ${authService.getToken()}`);
     request.flush({});
   });
 
   it('does not attach the token to login and registration requests', () => {
-    httpClient.post('https://localhost:7142/api/auth/login', {}).subscribe();
-    httpClient.post('https://localhost:7142/api/auth/register', {}).subscribe();
+    httpClient.post(`${environment.apiUrl}auth/login`, {}).subscribe();
+    httpClient.post(`${environment.apiUrl}auth/register`, {}).subscribe();
 
-    for (const url of [
-      'https://localhost:7142/api/auth/login',
-      'https://localhost:7142/api/auth/register',
-    ]) {
+    for (const url of [`${environment.apiUrl}auth/login`, `${environment.apiUrl}auth/register`]) {
       const request = httpTestingController.expectOne(url);
       expect(request.request.headers.has('Authorization')).toBeFalse();
       request.flush({});
@@ -73,15 +70,16 @@ describe('authInterceptor', () => {
   it('clears the token and redirects after an unauthorized authenticated API request', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = spyOn(router, 'navigate').and.resolveTo(true);
-    httpClient.get('https://localhost:7142/api/present/getAllPresents').subscribe({
+    const url = `${environment.apiUrl}present/getAllPresents`;
+    httpClient.get(url).subscribe({
       error: () => undefined,
     });
 
     httpTestingController
-      .expectOne('https://localhost:7142/api/present/getAllPresents')
+      .expectOne(url)
       .flush({}, { status: 401, statusText: 'Unauthorized' });
 
-    expect(authService.getToken()).toBeNull();
+    expect(authService.getToken()).toBe('');
     expect(navigateSpy).toHaveBeenCalledWith(['/login']);
   });
 });

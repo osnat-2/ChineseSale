@@ -76,16 +76,25 @@ describe('PurchasesManagement', () => {
     expect(content).toContain('No purchase records are available yet.');
   });
 
+  it('renders the card-list HTTP error under OnPush', () => {
+    cardService.getAllCardsForAdmin.and.returnValue(throwError(() => new Error('offline')));
+
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
+  });
+
   it('renders cards and computes per-buyer ticket, total, and mixed payment summaries', () => {
     const component = fixture.componentInstance;
-    component.cards = [
+    component.cards.set([
       card({ id: 1, isPaid: true }),
       card({ id: 2, presentName: 'Tea', unitPrice: 10, isPaid: false }),
       card({ id: 3, buyerId: 8, buyerName: 'Lin', isPaid: false }),
-    ];
+    ]);
     fixture.detectChanges();
 
-    expect(component.purchaseSummaries).toEqual([
+    expect(component.purchaseSummaries()).toEqual([
       { buyerId: 7, buyerName: 'Ada', tickets: 2, total: 35, statusKey: 'management.mixed' },
       { buyerId: 8, buyerName: 'Lin', tickets: 1, total: 25, statusKey: 'management.unpaid' },
     ]);
@@ -121,10 +130,10 @@ describe('PurchasesManagement', () => {
     }));
     const component = fixture.componentInstance;
     component.openAddForm();
-    component.formValue = { userId: 7, presentId: 4, quantity: 2 };
-    component.addPurchase({ invalid: false });
+    component.purchaseForm.setValue({ userId: 7, presentId: 4, quantity: 2 });
+    component.addPurchase();
 
-    expect(component.users.map((user) => user.name)).toEqual(['Ada']);
+    expect(component.users().map((user) => user.name)).toEqual(['Ada']);
     expect(userService.getAllUsers).toHaveBeenCalled();
     expect(presentService.getAllPresents).toHaveBeenCalledWith({ onlyActive: true });
     expect(cardService.addCardsForAdmin).toHaveBeenCalledWith({ userId: 7, presentId: 4, quantity: 2 });
@@ -134,11 +143,21 @@ describe('PurchasesManagement', () => {
     lotteryService.getOpenLottery.and.returnValue(of({ isOpen: false, lotteryId: null, year: null }));
     const component = fixture.componentInstance;
     component.openAddForm();
-    component.formValue = { userId: 7, presentId: 4, quantity: 1 };
-    component.addPurchase({ invalid: false });
+    component.purchaseForm.setValue({ userId: 7, presentId: 4, quantity: 1 });
+    component.addPurchase();
 
-    expect(component.canPurchase).toBeFalse();
+    expect(component.canPurchase()).toBeFalse();
     expect(cardService.addCardsForAdmin).not.toHaveBeenCalled();
+  });
+
+  it('does not create a purchase when the typed form is invalid', () => {
+    const component = fixture.componentInstance;
+    component.openAddForm();
+
+    component.addPurchase();
+
+    expect(cardService.addCardsForAdmin).not.toHaveBeenCalled();
+    expect(component.purchaseForm.controls.userId.touched).toBeTrue();
   });
 
   it('updates payment state and reloads the authoritative card list', () => {
@@ -152,11 +171,11 @@ describe('PurchasesManagement', () => {
     fixture.detectChanges();
     const component = fixture.componentInstance;
 
-    component.updatePayment(component.cards[0]);
+    component.updatePayment(component.cards()[0]);
 
     expect(cardService.updateCardPaymentForAdmin).toHaveBeenCalledWith(1, true);
     expect(cardService.getAllCardsForAdmin).toHaveBeenCalledTimes(2);
-    expect(component.cards[0].isPaid).toBeTrue();
+    expect(component.cards()[0].isPaid).toBeTrue();
   });
 
   it('keeps delete behind confirmation and shows the winner-reference error', () => {
@@ -174,7 +193,7 @@ describe('PurchasesManagement', () => {
     component.deleteCard(1);
 
     expect(cardService.deleteCardForAdmin).toHaveBeenCalledWith(1);
-    expect(component.actionError).toBe(message);
-    expect(component.deleteConfirmationId).toBe(1);
+    expect(component.actionError()).toBe(message);
+    expect(component.deleteConfirmationId()).toBe(1);
   });
 });

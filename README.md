@@ -85,6 +85,21 @@ npm start
 
 Open `http://localhost:4200`. The frontend calls the API at `http://localhost:7142/api/`.
 
+### Development Demo Seed
+
+On startup in the `Development` environment, after the built-in roles are seeded, the API inserts six active Hebrew categories, five fictional active donors, 15 active presents, and an open lottery dated 14 days from the current date. The built-in `User`, `Donor`, and `Admin` role definitions are seeded separately; no regular or admin accounts are created automatically. The demo seed does not create cards or winners. It skips entirely when any present already exists, including a soft-deleted present, and is committed in one database transaction.
+
+The demo donor accounts share this development-only password: `DemoDonor2026!`. Their addresses use the `demo.donor<number>@chinesesale.example` pattern. Do not use this password outside a local development database.
+
+Present images are copied from `backend/ApiProject/Project/SeedData/presents/` to the ignored `wwwroot/uploads/presents/` directory with generated local image URLs. The current source illustrations are reused even when an illustration does not match the seeded present.
+
+To reset the development database and rerun the seed, stop the API, then run these commands from the repository root. The drop command deletes all database data; uploaded image files are not removed.
+
+```powershell
+dotnet ef database drop --force --project backend\ApiProject\Project\Project.csproj --startup-project backend\ApiProject\Project\Project.csproj --context AppDBContext
+dotnet ef database update --project backend\ApiProject\Project\Project.csproj --startup-project backend\ApiProject\Project\Project.csproj --context AppDBContext
+```
+
 ### Production Builds
 
 Create a Release publish of the API and a production Angular build:

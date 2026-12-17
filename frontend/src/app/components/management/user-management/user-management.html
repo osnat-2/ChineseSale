@@ -13,42 +13,66 @@
     </button>
   </header>
 
-  @if (actionError && !formOpen && deleteConfirmationId === null) {
-    <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+  @if (actionError() && !formOpen() && deleteConfirmationId() === null) {
+    <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
   }
-  @if (actionSuccess) {
-    <p class="state-message success" role="status">{{ actionSuccess | translate }}</p>
+  @if (actionSuccess()) {
+    <p class="state-message success" role="status">{{ actionSuccess() | translate }}</p>
   }
-  @if (loadError) {
-    <p class="state-message error" role="alert">{{ loadError | translate }}</p>
+  @if (loadError()) {
+    <p class="state-message error" role="alert">{{ loadError() | translate }}</p>
   }
 
-  @if (formOpen) {
+  @if (formOpen()) {
     <app-management-dialog
-      [titleKey]="editingId === null ? 'forms.addUser' : 'forms.editUser'"
+      [titleKey]="editingId() === null ? 'forms.addUser' : 'forms.editUser'"
       titleId="user-form-title"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="closeForm()">
-    <form #userForm="ngForm" class="management-form" (ngSubmit)="saveUser(userForm)">
-        @if (actionError) {
-          <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+    <form [formGroup]="userForm" class="management-form" (ngSubmit)="saveUser()">
+        @if (actionError()) {
+          <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
         }
         <label>
           {{ 'management.name' | translate }}
-          <input name="name" [(ngModel)]="formValue.name" required minlength="2" maxlength="100" pattern=".*\S.*" cdkFocusInitial pInputText>
+          <input
+            formControlName="name"
+            [attr.aria-invalid]="userForm.controls.name.invalid && (userForm.controls.name.touched || userForm.controls.name.dirty)"
+            [attr.aria-describedby]="userForm.controls.name.invalid && (userForm.controls.name.touched || userForm.controls.name.dirty) ? 'user-name-error' : null"
+            cdkFocusInitial pInputText>
+          <app-form-field-error id="user-name-error" [control]="userForm.controls.name" [messages]="fieldErrorMessages.name" />
         </label>
         <label>
           {{ 'management.phone' | translate }}
-          <input name="phone" type="tel" [(ngModel)]="formValue.phone" required [minlength]="phoneMinLength" [maxlength]="phoneMaxLength" [pattern]="phonePattern" pInputText>
+          <input
+            type="tel"
+            formControlName="phone"
+            [attr.aria-invalid]="userForm.controls.phone.invalid && (userForm.controls.phone.touched || userForm.controls.phone.dirty)"
+            [attr.aria-describedby]="userForm.controls.phone.invalid && (userForm.controls.phone.touched || userForm.controls.phone.dirty) ? 'user-phone-error' : null"
+            pInputText>
+          <app-form-field-error id="user-phone-error" [control]="userForm.controls.phone" [messages]="fieldErrorMessages.phone" />
         </label>
         <label>
           {{ 'management.email' | translate }}
-          <input name="email" type="email" [(ngModel)]="formValue.email" required maxlength="100" pInputText>
+          <input
+            type="email"
+            formControlName="email"
+            [attr.aria-invalid]="userForm.controls.email.invalid && (userForm.controls.email.touched || userForm.controls.email.dirty)"
+            [attr.aria-describedby]="userForm.controls.email.invalid && (userForm.controls.email.touched || userForm.controls.email.dirty) ? 'user-email-error' : null"
+            pInputText>
+          <app-form-field-error id="user-email-error" [control]="userForm.controls.email" [messages]="fieldErrorMessages.email" />
         </label>
-        @if (editingId === null) {
+        @if (editingId() === null) {
           <label>
             {{ 'management.initialPassword' | translate }}
-            <input name="password" type="password" [(ngModel)]="formValue.password" required [minlength]="passwordMinLength" maxlength="72" autocomplete="new-password" pInputText>
+            <input
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+              [attr.aria-invalid]="userForm.controls.password.invalid && (userForm.controls.password.touched || userForm.controls.password.dirty)"
+              [attr.aria-describedby]="userForm.controls.password.invalid && (userForm.controls.password.touched || userForm.controls.password.dirty) ? 'user-password-error' : null"
+              pInputText>
+            <app-form-field-error id="user-password-error" [control]="userForm.controls.password" [messages]="fieldErrorMessages.password" />
           </label>
         }
         <label id="user-role-label">
@@ -56,14 +80,13 @@
           <p-select
             inputId="user-role-id"
             ariaLabelledBy="user-role-label"
-            name="roleId"
-            [options]="roleOptions"
+            formControlName="roleId"
+            [options]="roleOptions()"
             optionLabel="name"
             optionValue="id"
             optionDisabled="disabled"
             [placeholder]="'management.chooseRole' | translate"
-            [(ngModel)]="formValue.roleId"
-            required>
+            >
             <ng-template #item let-role>
               {{ role.name }}{{ role.isActive ? '' : ' (' + ('management.inactive' | translate) + ')' }}
             </ng-template>
@@ -72,22 +95,22 @@
             </ng-template>
           </p-select>
         </label>
-        @if (editingId !== null) {
+        @if (editingId() !== null) {
           <label class="checkbox-label">
-            <p-checkbox inputId="user-active" name="isActive" [(ngModel)]="formValue.isActive" [binary]="true" />
+            <p-checkbox inputId="user-active" formControlName="isActive" [binary]="true" />
             <span>{{ 'management.active' | translate }}</span>
           </label>
         }
-        @if (roles.length === 0) {
+        @if (roles().length === 0) {
           <p class="state-message error" role="alert">
             {{ 'management.rolesLoadFailed' | translate }}
           </p>
         }
         <div class="form-actions">
-          <button type="submit" class="primary-action" [disabled]="userForm.invalid || saving || roles.length === 0" pButton>
-            {{ (saving ? 'management.saving' : 'management.save') | translate }}
+          <button type="submit" class="primary-action" [disabled]="userForm.invalid || saving() || roles().length === 0" pButton>
+            {{ (saving() ? 'management.saving' : 'management.save') | translate }}
           </button>
-          <button type="button" class="secondary-action" [disabled]="saving" (click)="closeForm()" pButton>
+          <button type="button" class="secondary-action" [disabled]="saving()" (click)="closeForm()" pButton>
             {{ 'management.cancel' | translate }}
           </button>
         </div>
@@ -95,37 +118,51 @@
     </app-management-dialog>
   }
 
-  @if (loading) {
+  @if (loading()) {
     <p class="state-message">{{ 'management.loading' | translate }}</p>
   }
-  @if (!loading && !loadError && users.length === 0) {
+  @if (!loading() && !loadError() && users().length === 0) {
     <p class="empty-state">
       {{ 'management.userEmpty' | translate }}
     </p>
   }
 
-  @if (!loading && users.length > 0) {
+  @if (!loading() && users().length > 0) {
     <div class="management-search">
       <label for="user-search">{{ 'management.searchRecords' | translate }}</label>
       <div class="management-search-controls">
-        <app-search inputId="user-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm" (searchChange)="searchTerm = $event" />
-        @if (searchTerm) {
+        <app-search inputId="user-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm()" (searchChange)="searchTerm.set($event)" />
+        @if (searchTerm()) {
           <button type="button" class="secondary-action" (click)="clearSearch()" pButton>
             {{ 'management.clearSearch' | translate }}
           </button>
         }
       </div>
+      <label for="user-role-filter">{{ 'management.filterByRole' | translate }}</label>
+      <p-select
+        inputId="user-role-filter"
+        [options]="roleFilterOptions()"
+        optionLabel="name"
+        optionValue="value"
+        [formControl]="roleFilterControl">
+        <ng-template #item let-option>
+          {{ option.value === '' ? ('management.allRoles' | translate) : option.value === 'donor' ? ('management.donorRole' | translate) : option.name }}
+        </ng-template>
+        <ng-template #selectedItem let-option>
+          {{ option.value === '' ? ('management.allRoles' | translate) : option.value === 'donor' ? ('management.donorRole' | translate) : option.name }}
+        </ng-template>
+      </p-select>
     </div>
   }
-  @if (!loading && !loadError && users.length > 0 && !filteredUsers.length) {
+  @if (!loading() && !loadError() && users().length > 0 && !filteredUsers().length) {
     <p class="empty-state">
-      {{ 'management.noSearchResults' | translate }}
+      {{ 'management.noFilterResults' | translate }}
     </p>
   }
 
-  @if (!loading && filteredUsers.length > 0) {
+  @if (!loading() && filteredUsers().length > 0) {
     <div class="management-cards">
-      @for (user of filteredUsers; track user.id) {
+      @for (user of filteredUsers(); track user.id) {
         <article class="management-card">
       <div class="card-heading">
         <h2>{{ user.name }}</h2>
@@ -139,6 +176,12 @@
         <div><dt>{{ 'management.phone' | translate }}</dt><dd>{{ user.phone }}</dd></div>
         <div><dt>{{ 'management.role' | translate }}</dt><dd>{{ user.roleName }}</dd></div>
       </dl>
+      @if (user.roleName.trim().toLocaleLowerCase() === 'donor') {
+        <app-donor-gifts
+          [gifts]="getPresentsForDonor(user.id)"
+          [loading]="presentsLoading()"
+          [loadError]="presentsLoadError()" />
+      }
       <div class="card-actions">
         <button type="button" class="secondary-action" (click)="openEditForm(user)" pButton>
           {{ 'management.update' | translate }}
@@ -152,23 +195,23 @@
     </div>
   }
 
-  @if (deleteConfirmationId; as userId) {
+  @if (deleteConfirmationId(); as userId) {
     <app-management-dialog
       [role]="'alertdialog'"
       titleKey="management.deleteUserTitle"
       titleId="delete-user-title"
       descriptionId="delete-user-description"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="cancelDelete()">
       <p id="delete-user-description">{{ 'management.confirmDeleteUser' | translate }}</p>
-      @if (actionError) {
-        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      @if (actionError()) {
+        <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
       }
       <div class="form-actions">
-        <button type="button" class="danger-action" [disabled]="saving" (click)="deleteUser(userId)" pButton>
-          {{ (saving ? 'management.saving' : 'management.confirm') | translate }}
+        <button type="button" class="danger-action" [disabled]="saving()" (click)="deleteUser(userId)" pButton>
+          {{ (saving() ? 'management.saving' : 'management.confirm') | translate }}
         </button>
-        <button type="button" class="secondary-action" [disabled]="saving" (click)="cancelDelete()" pButton>
+        <button type="button" class="secondary-action" [disabled]="saving()" (click)="cancelDelete()" pButton>
           {{ 'management.cancel' | translate }}
         </button>
       </div>

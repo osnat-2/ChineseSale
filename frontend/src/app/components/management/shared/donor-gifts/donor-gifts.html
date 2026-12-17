@@ -1,0 +1,29 @@
+<details class="donor-gifts">
+  <summary>
+    <span>{{ 'management.donorGiftsTitle' | translate }}</span>
+    <span class="donor-gifts-count" aria-hidden="true">{{ loading() || loadError() ? '—' : gifts().length }}</span>
+  </summary>
+  @if (loading()) {
+    <p class="state-message" role="status">{{ 'management.donorPresentsLoading' | translate }}</p>
+  } @else if (loadError()) {
+    <p class="empty-state" role="alert">{{ loadError() | translate }}</p>
+  } @else if (gifts().length === 0) {
+    <p class="empty-state">{{ 'management.donorGiftsEmpty' | translate }}</p>
+  } @else {
+    <ul class="donor-gifts-list">
+      @for (present of gifts(); track present.id) {
+        <li class="donor-gift">
+          <img
+            [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
+            [alt]="present.name"
+            (error)="imageFallback($event)">
+          <div class="donor-gift-details">
+            <h3>{{ present.name }}</h3>
+            <p>{{ 'management.price' | translate }}: {{ present.price | localizedCurrency:'ILS' }}</p>
+            <p>{{ 'management.quantity' | translate }}: {{ present.quantity }}</p>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</details>

@@ -1065,3 +1065,198 @@ Validation:
 - The two previously protected legacy backend assertions were updated only after the user's approval; the resulting backend suite passes.
 
 **Handoff:** Wait for explicit approval before applying Migration 1. After approval, Phase 2 may generate and show the separate migration that removes `Winner.PresentId` and `Winner.LotteryId`.
+
+## Typed Reactive Form Migration (2026-12-09)
+
+**Status:** Implemented and validated (2026-12-09).
+
+- Replace template-driven forms and remaining untyped auth groups with explicitly typed reactive forms created through `NonNullableFormBuilder`. Define a values interface for each form.
+- Exclude donor management at the user's request; it will be merged into user management separately.
+- Move HTML validation constraints into TypeScript without relaxing existing rules. Login's password minimum changes from four to the shared eight-character `PASSWORD_MIN_LENGTH`.
+- Use `formControlName` for PrimeNG selects and checkboxes, and remove all `ngModel`/`NgForm` usage in the scoped forms. Keep server calls, payload shapes, UX, and domain behavior unchanged.
+- Add a shared field-error component for consistent translated messages shown only when a control is touched or dirty.
+- Avoid reactive-form `[disabled]` bindings: disable/enable controls from TypeScript while retaining current busy-state behavior. The baseline development build passes; direct reactive-control bindings were found in login and registration, with profile and lottery-selector bindings to be converted alongside those forms.
+- No backend, model, migration, API, or service changes are in scope.
+
+### Exact application and test files
+
+- Shared validation display: `frontend/src/app/components/form-field-error/form-field-error.ts`, `form-field-error.html`, `form-field-error.scss`, and `form-field-error.spec.ts`.
+- Shared validators: `frontend/src/app/validation/validators.ts` (password/phone constants and the whole-number validator).
+- Translations: `frontend/src/app/i18n/translations.ts`.
+- Login: `frontend/src/app/components/login/login.ts`, `login.html`, and `login.spec.ts`.
+- Registration: `frontend/src/app/components/register/register.ts`, `register.html`, and `register.spec.ts`.
+- Payment: `frontend/src/app/components/payment/payment.ts`, `payment.html`, and `payment.spec.ts`.
+- Personal profile: `frontend/src/app/components/personal-area/personal-area.ts`, `personal-area.html`, and `personal-area.spec.ts`.
+- Catalog filters and quantities: `frontend/src/app/components/catalog/catalog.ts`, `catalog.html`, and `catalog.spec.ts`.
+- Catalog detail quantity: `frontend/src/app/components/catalog-detail/catalog-detail.ts`, `catalog-detail.html`, and `catalog-detail.spec.ts`.
+- User management: `frontend/src/app/components/management/user-management/user-management.ts`, `user-management.html`, and `user-management.spec.ts`.
+- Role management: `frontend/src/app/components/management/role-management/role-management.ts`, `role-management.html`, and `role-management.spec.ts`.
+- Category management: `frontend/src/app/components/management/category-management/category-management.ts`, `category-management.html`, and `category-management.spec.ts`.
+- Present management: `frontend/src/app/components/management/present-management/present-management.ts`, `present-management.html`, and `present-management.spec.ts`.
+- Purchase management: `frontend/src/app/components/management/purchases-management/purchases-management.ts`, `purchases-management.html`, and `purchases-management.spec.ts`.
+- Lottery management: `frontend/src/app/components/management/winner-management/winner-management.ts`, `winner-management.html`, and `winner-management.spec.ts`.
+- `plan.md`: record final implementation and validation results after completion.
+
+### Acceptance and validation
+
+- Preserve validation boundaries and existing API payloads, image upload requirements, catalog URL/search behavior, payment validation, profile save/cancel flow, and lottery date/selection/draw behavior.
+- Update each listed spec for typed controls and focused valid/invalid/touched-or-dirty cases.
+- Edit one file at a time and run `npm run build -- --configuration development` after each application file. Run the focused affected Angular specs and a final frontend scan for `ngModel`, `NgForm`, and untyped `FormGroup` usage.
+
+### Completion and validation
+
+- Converted the scoped forms to typed reactive `FormGroup`s, moved field constraints into TypeScript, and added touched/dirty translated field errors. Present image upload and lottery date validation retain their conditional/domain-specific rules.
+- Donor management remains template-driven by explicit user request; it is the only remaining frontend `ngModel`/`NgForm` use.
+- Development builds passed after each application component/template/spec update.
+- Full Angular test suite: 240 passed, 0 failed.
+- Final scan found no untyped `FormGroup` declarations and no reactive control `[disabled]` bindings.
+
+## Invalid Form Submit Accessibility (2026-12-10)
+
+**Status:** Implemented and validated.
+
+- Login, registration, payment, and profile-save submit buttons remain enabled for invalid forms and are disabled only while their relevant request is in flight.
+- Invalid submissions continue through `ngSubmit`, allowing the shared field-error component to reveal errors; the first invalid control is focused through a typed-form helper.
+- Payment eligibility remains enforced in the submit handler and reports the translated `payment.amountUnavailable` message when checkout data is not payable.
+- Updated all four component specs for invalid-submit behavior, first-invalid focus, and request-pending button state. No backend or shared error-component changes.
+
+### Validation
+
+- Full Angular test suite: 249 passed, 0 failed.
+- Scoped `git diff --check`: passed.
+
+## Management Signals and Shared Image Fallback (2026-12-10)
+
+**Status:** Implemented after explicit approval and validated.
+
+- Added `createManagementState<T>` in `frontend/src/app/components/management/shared/management-state.ts` to own the shared management signals, form/delete transitions, and computed search results. The search matcher is per-screen; an optional additional-filter callback can read component signals so future user-management role filters remain pluggable. Donor-specific expandable gifts remain user-management component state for the later donor merge.
+- Migrated category first, followed by present, purchases, role, and user management. Component state is signal-based, filtered/derived lists are computed, and each management screen uses OnPush. Existing typed Reactive Forms, request payloads, upload/payment flows, protected-role checks, and per-screen response handling remain component-owned.
+- Added one standalone `AppImageFallbackDirective` at `frontend/src/app/shared/directives/app-image-fallback.directive.ts`; applied it to catalog, catalog detail, personal area, winners, and winner views.
+- Donor management was explicitly excluded: no donor-management files were changed, its form remains as-is for the planned merge/deletion, and it does not use the directive.
+- No backend, API, model, migration, or service behavior changes.
+
+### Validation
+
+- Angular development build passed: `npx ng build --configuration development`.
+- Focused management-state, five management component, directive, and image-consumer specs passed: 108/108.
+- `git diff --check` passed.
+
+## Signals, OnPush, and Signal Component APIs (2026-12-10)
+
+**Status:** Implemented after explicit approval and validated.
+
+- Migrated mutable template state to signals and derived state to computed values across the approved Angular views; applied OnPush to the requested smart components and added teardown to subscriptions.
+- Migrated Search and ManagementDialog inputs/outputs to signal-based component APIs. Added DOM assertions for HTTP-driven success and error states under OnPush, including Payment.
+- Donor management remained explicitly excluded and unmodified. No backend behavior or API contracts changed.
+
+### Validation
+
+- Full Angular test suite: 272 passed, 0 failed.
+- Production Angular build passed. Existing budget warnings remain for the initial bundle (788.60 kB vs 500 kB) and Catalog/Personal Area component styles.
+- `git diff --check` passed.
+
+## DTO-to-Form Validation Alignment (2026-12-11)
+
+**Status:** Implemented after explicit approval and validated.
+
+- Compared active request DTOs with their Angular forms, including the shared `Validator` rules and server validation responses. Added shared client constants for field limits, IDs, numeric ranges, patterns, card details, and date bounds.
+- Corrected form/server mismatches such as login’s unsupported eight-character minimum, password maximums, the 13-digit card-number minimum, and default lottery-date rejection. Migrated the donor editor from template-driven inputs to a typed reactive form.
+- ASP.NET Core validation-problem field messages now appear as a readable, field-labeled message in the relevant form alerts. No backend code, API contract, models, or persistence changed.
+- Missing server rules to track: `RoleDto.Name` and `RoleDto.Description` have required/nonblank checks but no maximum string length.
+
+### Exact changed files
+
+- `frontend/src/app/validation/validators.ts`
+- `frontend/src/app/models/api-message.ts`, `frontend/src/app/models/api-message.spec.ts`
+- `frontend/src/app/i18n/translations.ts`
+- `frontend/src/app/components/catalog/catalog.ts`, `catalog.spec.ts`
+- `frontend/src/app/components/catalog-detail/catalog-detail.ts`, `catalog-detail.spec.ts`
+- `frontend/src/app/components/login/login.ts`, `login.spec.ts`
+- `frontend/src/app/components/register/register.ts`, `register.spec.ts`
+- `frontend/src/app/components/personal-area/personal-area.ts`
+- `frontend/src/app/components/payment/payment.ts`, `payment.spec.ts`
+- `frontend/src/app/components/management/category-management/category-management.ts`
+- `frontend/src/app/components/management/donor-management/donor-management.ts`, `donor-management.html`, `donor-management.spec.ts`
+- `frontend/src/app/components/management/present-management/present-management.ts`, `present-management.html`
+- `frontend/src/app/components/management/purchases-management/purchases-management.ts`
+- `frontend/src/app/components/management/role-management/role-management.ts`
+- `frontend/src/app/components/management/user-management/user-management.ts`
+- `frontend/src/app/components/management/winner-management/winner-management.ts`, `winner-management.spec.ts`
+- `plan.md`
+
+### Validation
+
+- `npm run build`: passed; existing initial-bundle and Catalog/Personal Area style budget warnings remain.
+- `npm test -- --watch=false`: 279 passed, 0 failed.
+- `git diff --check`: passed.
+
+## Donor Management Merge (2026-12-11)
+
+**Status:** Implemented after approval to create donors through `/api/admin/users`; no backend changes.
+
+- Added a role filter to user management using the existing `createManagementState` additional-filter predicate, combined with search and synchronized to the `role` query parameter. `/admin/donors` now redirects to `/admin/users?role=donor`; the legacy `/donor` alias remains.
+- Moved donor gift display into a small OnPush component. User management fetches active and inactive presents once, groups them by donor ID, and displays expandable gift lists only for Donor-role users, including the existing image, price, quantity, loading, error, and empty states.
+- Reused the user-management create/update/delete endpoints for donor-role accounts. The approved endpoint retains its existing `CreatedBy` audit assignment and duplicate-email check against non-deleted accounts, including inactive accounts; this differs from the old donor-create endpoint.
+- Kept `DonorService.getAllDonors()` and `donorModel` for the donor selector in present management. Removed donor CRUD methods from the frontend service, the donor-management component/spec/styles, and the unused frontend donor DTO model. Updated bilingual dashboard copy to keep donor management on the single users card.
+- Updated user-management, admin dashboard, route, dialog, and donor-service specs. No C# files, models, migrations, or backend behavior changed.
+
+### Validation
+
+- `npx ng test --watch=false`: 272 passed, 0 failed.
+- `npx ng build`: passed. Existing bundle-size warnings remain (initial bundle 783.95 kB vs 500 kB; Catalog and Personal Area style budgets).
+- `git diff --check`: passed.
+
+## Route Redirect Runtime Fix (2026-12-11)
+
+- Removed the admin guard from the `/admin/donors` redirect; the redirected `/admin/users` route remains protected.
+- Added RouterTestingHarness coverage for the real route configuration, both donor aliases, and incompatible redirect properties across all configured routes.
+- Validation: `npx ng test --watch=false` passed (275 tests); `npx ng build` passed with existing bundle/style budget warnings. Browser checks on `/`, `/login`, and `/admin` reported no console or page errors; unauthenticated `/admin` correctly returned to `/home`.
+
+## Lottery Countdown and Open Date Contract (2026-12-13)
+
+**Status:** Implemented after approval for a minimal additive `GET /api/lottery/open` date field.
+
+- Added nullable `time` to the open-lottery response and map it from the existing `Lottery.Time` (`DateOnly`). The value is serialized as `yyyy-MM-dd` for an open lottery and is `null` when none is open; authorization, validation, models, migrations, and other endpoints are unchanged.
+- Added a reusable OnPush countdown with local date-only parsing, signal-based per-second recomputation, cleanup on destroy, minute-granularity accessible text, responsive four-unit display, reduced-motion handling, and English/Hebrew labels.
+- Integrated it into home and catalog using each page's existing one-time open-lottery request; the catalog retains its existing no-open state.
+
+Changed files:
+
+- Backend: `backend/ApiProject/Project/Dto/LotteryOpenDto.cs`, `backend/ApiProject/Project/BLL/LotteryService.cs`, `backend/ApiProject/Project.Tests/LotteryServiceTests.cs`.
+- Frontend: `frontend/src/app/models/lottery.ts`, `frontend/src/app/i18n/translations.ts`, `frontend/src/app/components/lottery-countdown/*`, `frontend/src/app/components/home/home.ts`, `home.html`, `home.spec.ts`, and `frontend/src/app/components/catalog/catalog.ts`, `catalog.html`, `catalog.spec.ts`.
+
+Validation:
+
+- Backend build passed with 0 errors; existing package vulnerability warnings remain.
+- Backend tests passed: 107/107.
+- Angular tests passed: 286/286.
+- Angular build passed with existing initial bundle and Catalog/Personal Area style budget warnings.
+- `git diff --check` passed.
+
+## Development Demo Data Seed (2026-12-14)
+
+**Status:** Implemented after approval. No model, migration, or API changes.
+
+- Added a Development-only startup seed immediately after built-in role seeding. It checks all presents, including soft-deleted rows, and skips the complete seed if any exist.
+- Seeds six active Hebrew categories, five fictional active Donor-role users through the existing `UserService` password-hashing path, 15 active presents, and an open lottery dated 14 days ahead. Existing same-name categories are reused/reactivated; current-year or already-open lotteries are not duplicated.
+- All database writes use one serializable transaction. Images are copied under regex-valid GUID URLs and removed if the database transaction fails. Existing JPG placeholders are reused as approved, even where an illustration does not match the present.
+- Added README instructions for seeded data, the Development-only donor password, and resetting the database.
+- Added SQLite-backed tests for idempotency, skip-on-present (including soft-deleted), unique donor emails, valid DTO data/password hashes, and the Development-only gate.
+
+Changed backend files:
+
+- `backend/ApiProject/Project/Program.cs`
+- `backend/ApiProject/Project/BLL/DevelopmentDemoDataSeeder.cs`
+- `backend/ApiProject/Project.Tests/DevelopmentDemoDataSeederTests.cs`
+
+Other changed files:
+
+- `README.md`
+- `plan.md`
+
+### Validation
+
+- Backend API solution build passed with 0 errors; existing package vulnerability warnings remain.
+- Full backend test project passed: 112 passed, 0 failed.
+- The running API locked the normal build output, so validation used a separate temporary output directory without stopping it.
+- `git diff --check` passed.

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, ViewEncapsulation } from '@angular/core';
+import { Component, computed, input, model, output, ViewEncapsulation } from '@angular/core';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { DialogPassThrough } from 'primeng/types/dialog';
 import { DialogModule } from 'primeng/dialog';
@@ -9,35 +9,52 @@ export type ManagementDialogRole = 'dialog' | 'alertdialog';
   selector: 'app-management-dialog',
   imports: [TranslatePipe, DialogModule],
   templateUrl: './management-dialog.html',
-  styleUrl: './management-dialog.scss',
   encapsulation: ViewEncapsulation.None,
 })
 export class ManagementDialogComponent {
-  @Input({ required: true }) titleKey!: string;
-  @Input({ required: true }) titleId!: string;
-  @Input() descriptionId: string | null = null;
-  @Input() role: ManagementDialogRole = 'dialog';
-  @Input() busy = false;
-  @Input() closeLabelKey = 'management.cancel';
-  @Output() readonly dismiss = new EventEmitter<void>();
+  readonly titleKey = input.required<string>();
+  readonly titleId = input.required<string>();
+  readonly descriptionId = input<string | null>(null);
+  readonly role = input<ManagementDialogRole>('dialog');
+  readonly busy = input(false);
+  readonly closeLabelKey = input('management.cancel');
+  readonly dismiss = output<void>();
 
-  get closeButtonProps(): { disabled: boolean; styleClass: string } {
-    return { disabled: this.busy, styleClass: 'management-modal-close' };
-  }
+  // Model PrimeNG visibility so the dialog's two-way binding stays reactive.
+  readonly dialogVisible = model(true);
 
-  get dialogPassThrough(): DialogPassThrough {
+  readonly closeButtonProps = computed(() => ({
+    disabled: this.busy(),
+    styleClass: 'management-modal-close',
+  }));
+
+  readonly dialogPassThrough = computed<DialogPassThrough>(() => {
     return {
       root: {
-        'aria-labelledby': this.titleId,
-        ...(this.descriptionId ? { 'aria-describedby': this.descriptionId } : {}),
+        'aria-labelledby': this.titleId(),
+        ...(this.descriptionId() ? { 'aria-describedby': this.descriptionId() } : {}),
       },
-      title: { id: this.titleId },
+      title: { id: this.titleId() },
     };
-  }
+  });
 
   requestDismiss(): void {
-    if (!this.busy) {
+    if (!this.busy()) {
       this.dismiss.emit();
+    }
+  }
+
+  onDialogVisibleChange(visible: boolean): void {
+    this.dialogVisible.set(visible);
+    if (!visible) {
+      this.requestDismiss();
+    }
+  }
+
+  onEscape(): void {
+    if (!this.busy()) {
+      this.dialogVisible.set(false);
+      this.requestDismiss();
     }
   }
 }

@@ -8,110 +8,117 @@
       <p class="eyebrow">{{ 'management.purchaseEyebrow' | translate }}</p>
       <h1>{{ 'management.purchaseTitle' | translate }}</h1>
     </div>
-    <button type="button" class="primary-action" (click)="openAddForm()" [disabled]="openLotteryLoading || !canPurchase" pButton>
+    <button type="button" class="primary-action" (click)="openAddForm()" [disabled]="openLotteryLoading() || !canPurchase()" pButton>
       {{ 'management.addPurchase' | translate }}
     </button>
   </header>
 
-  @if (actionError && !formOpen && deleteConfirmationId === null) {
-    <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+  @if (actionError() && !formOpen() && deleteConfirmationId() === null) {
+    <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
   }
-  @if (actionSuccess) {
-    <p class="state-message success" role="status">{{ actionSuccess | translate }}</p>
+  @if (actionSuccess()) {
+    <p class="state-message success" role="status">{{ actionSuccess() | translate }}</p>
   }
-  @if (loadError) {
+  @if (loadError()) {
     <div class="state-message error" role="alert">
-      <span>{{ loadError | translate }}</span>
-      <button type="button" class="secondary-action" (click)="loadCards()" [disabled]="loading" pButton>
+      <span>{{ loadError() | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadCards()" [disabled]="loading()" pButton>
         {{ 'management.retry' | translate }}
       </button>
     </div>
   }
 
-  @if (formOpen) {
+  @if (formOpen()) {
     <app-management-dialog
       titleKey="management.addPurchase"
       titleId="purchase-form-title"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="closeForm()">
-      <form #purchaseForm="ngForm" class="management-form" (ngSubmit)="addPurchase(purchaseForm)">
-        @if (actionError) {
-          <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      <form [formGroup]="purchaseForm" class="management-form" (ngSubmit)="addPurchase()">
+        @if (actionError()) {
+          <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
         }
-        @if (loadingOptions) {
+        @if (loadingOptions()) {
           <p class="state-message" role="status">{{ 'management.loading' | translate }}</p>
         }
-        @if (openLotteryLoading) {
+        @if (openLotteryLoading()) {
           <p class="state-message" role="status">{{ 'lottery.openStatusChecking' | translate }}</p>
         }
-        @if (openLotteryError) {
+        @if (openLotteryError()) {
           <div class="state-message error" role="alert">
             <span>{{ 'lottery.openStatusFailed' | translate }}</span>
-            <button type="button" class="secondary-action" (click)="loadOpenLottery()" [disabled]="openLotteryLoading" pButton>
+            <button type="button" class="secondary-action" (click)="loadOpenLottery()" [disabled]="openLotteryLoading()" pButton>
               {{ 'management.retry' | translate }}
             </button>
           </div>
         }
-        @if (!openLotteryLoading && !openLotteryError && !openLottery?.isOpen) {
+        @if (!openLotteryLoading() && !openLotteryError() && !openLottery()?.isOpen) {
           <p class="state-message">{{ 'lottery.noOpenPurchases' | translate }}</p>
         }
-        @if (optionsError) {
+        @if (optionsError()) {
           <div class="state-message error" role="alert">
-            <span>{{ optionsError | translate }}</span>
-            <button type="button" class="secondary-action" (click)="loadFormOptions()" [disabled]="loadingOptions" pButton>
+            <span>{{ optionsError() | translate }}</span>
+            <button type="button" class="secondary-action" (click)="loadFormOptions()" [disabled]="loadingOptions()" pButton>
               {{ 'management.retry' | translate }}
             </button>
           </div>
         }
-        @if (!loadingOptions && !optionsError) {
-          @if (users.length === 0) {
+        @if (!loadingOptions() && !optionsError()) {
+          @if (users().length === 0) {
             <p class="state-message">{{ 'management.noActiveUsers' | translate }}</p>
           } @else {
             <label>
               {{ 'management.buyer' | translate }}
-              <select name="userId" [(ngModel)]="formValue.userId" required cdkFocusInitial>
+              <select
+                formControlName="userId"
+                [attr.aria-invalid]="purchaseForm.controls.userId.invalid && (purchaseForm.controls.userId.touched || purchaseForm.controls.userId.dirty)"
+                [attr.aria-describedby]="purchaseForm.controls.userId.invalid && (purchaseForm.controls.userId.touched || purchaseForm.controls.userId.dirty) ? 'purchase-buyer-error' : null"
+                cdkFocusInitial>
                 <option [ngValue]="null" disabled>{{ 'management.selectBuyer' | translate }}</option>
-                @for (user of users; track user.id) {
+                @for (user of users(); track user.id) {
                   <option [ngValue]="user.id">{{ user.name }}</option>
                 }
               </select>
+              <app-form-field-error id="purchase-buyer-error" [control]="purchaseForm.controls.userId" [messages]="fieldErrorMessages.userId" />
             </label>
           }
-          @if (presents.length === 0) {
+          @if (presents().length === 0) {
             <p class="state-message">{{ 'management.noActivePresents' | translate }}</p>
           } @else {
             <label>
               {{ 'management.present' | translate }}
-              <select name="presentId" [(ngModel)]="formValue.presentId" required>
+              <select
+                formControlName="presentId"
+                [attr.aria-invalid]="purchaseForm.controls.presentId.invalid && (purchaseForm.controls.presentId.touched || purchaseForm.controls.presentId.dirty)"
+                [attr.aria-describedby]="purchaseForm.controls.presentId.invalid && (purchaseForm.controls.presentId.touched || purchaseForm.controls.presentId.dirty) ? 'purchase-present-error' : null">
                 <option [ngValue]="null" disabled>{{ 'management.selectPresent' | translate }}</option>
-                @for (present of presents; track present.id) {
+                @for (present of presents(); track present.id) {
                   <option [ngValue]="present.id">{{ present.name }} — {{ present.price | localizedCurrency:'ILS' }}</option>
                 }
               </select>
+              <app-form-field-error id="purchase-present-error" [control]="purchaseForm.controls.presentId" [messages]="fieldErrorMessages.presentId" />
             </label>
           }
           <label>
             {{ 'management.cardQuantity' | translate }}
             <input
-              name="quantity"
               type="number"
-              [(ngModel)]="formValue.quantity"
-              required
-              min="1"
-              max="100"
-              step="1"
+              formControlName="quantity"
+              [attr.aria-invalid]="purchaseForm.controls.quantity.invalid && (purchaseForm.controls.quantity.touched || purchaseForm.controls.quantity.dirty)"
+              [attr.aria-describedby]="purchaseForm.controls.quantity.invalid && (purchaseForm.controls.quantity.touched || purchaseForm.controls.quantity.dirty) ? 'purchase-quantity-error' : null"
               pInputText>
+            <app-form-field-error id="purchase-quantity-error" [control]="purchaseForm.controls.quantity" [messages]="fieldErrorMessages.quantity" />
           </label>
         }
         <div class="form-actions">
           <button
             type="submit"
             class="primary-action"
-            [disabled]="purchaseForm.invalid || saving || loadingOptions || !canPurchase || users.length === 0 || presents.length === 0"
+            [disabled]="purchaseForm.invalid || saving() || loadingOptions() || !canPurchase() || users().length === 0 || presents().length === 0"
             pButton>
-            {{ (saving ? 'management.saving' : 'management.save') | translate }}
+            {{ (saving() ? 'management.saving' : 'management.save') | translate }}
           </button>
-          <button type="button" class="secondary-action" [disabled]="saving" (click)="closeForm()" pButton>
+          <button type="button" class="secondary-action" [disabled]="saving()" (click)="closeForm()" pButton>
             {{ 'management.cancel' | translate }}
           </button>
         </div>
@@ -119,25 +126,25 @@
     </app-management-dialog>
   }
 
-  @if (loading && !cards.length) {
+  @if (loading() && !cards().length) {
     <p class="state-message" role="status">{{ 'management.loading' | translate }}</p>
   }
-  @if (loading && cards.length) {
+  @if (loading() && cards().length) {
     <p class="state-message" role="status" aria-live="polite">{{ 'management.refreshing' | translate }}</p>
   }
 
   <section aria-labelledby="card-activity-title">
     <h2 id="card-activity-title">{{ 'management.cardEyebrow' | translate }}</h2>
-    @if (!loading && !loadError && cards.length === 0) {
+    @if (!loading() && !loadError() && cards().length === 0) {
       <p class="empty-state">{{ 'management.cardEmpty' | translate }}</p>
     }
 
-    @if (cards.length > 0) {
-      <div class="management-search" [attr.aria-busy]="loading">
+    @if (cards().length > 0) {
+      <div class="management-search" [attr.aria-busy]="loading()">
         <label for="purchase-search">{{ 'management.searchRecords' | translate }}</label>
         <div class="management-search-controls">
-          <app-search inputId="purchase-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm" (searchChange)="searchTerm = $event" />
-          @if (searchTerm) {
+          <app-search inputId="purchase-search" [placeholder]="'management.searchPlaceholder' | translate" [value]="searchTerm()" (searchChange)="searchTerm.set($event)" />
+          @if (searchTerm()) {
             <button type="button" class="secondary-action" (click)="clearSearch()" pButton>
               {{ 'management.clearSearch' | translate }}
             </button>
@@ -146,11 +153,11 @@
       </div>
     }
 
-    @if (!loading && !loadError && cards.length > 0 && !filteredCards.length) {
+    @if (!loading() && !loadError() && cards().length > 0 && !filteredCards().length) {
       <p class="empty-state">{{ 'management.noSearchResults' | translate }}</p>
     }
-    @if (filteredCards.length > 0) {
-      <p-table [value]="filteredCards" [loading]="loading" styleClass="purchases-table">
+    @if (filteredCards().length > 0) {
+      <p-table [value]="filteredCards()" [loading]="loading()" styleClass="purchases-table">
         <ng-template pTemplate="header">
           <tr>
             <th>{{ 'management.buyer' | translate }}</th>
@@ -178,7 +185,7 @@
               <button
                 type="button"
                 class="secondary-action"
-                [disabled]="saving || savingCardId !== null || (!card.isPaid && card.lotteryId !== openLottery?.lotteryId)"
+                [disabled]="saving() || savingCardId() !== null || (!card.isPaid && card.lotteryId !== openLottery()?.lotteryId)"
                 (click)="updatePayment(card)"
                 pButton>
                 {{ (card.isPaid ? 'management.markUnpaid' : 'management.markPaid') | translate }}
@@ -186,7 +193,7 @@
               <button
                 type="button"
                 class="danger-action"
-                [disabled]="saving || savingCardId !== null"
+                [disabled]="saving() || savingCardId() !== null"
                 (click)="requestDelete(card.id)"
                 pButton>
                 {{ 'management.delete' | translate }}
@@ -200,11 +207,11 @@
 
   <section aria-labelledby="purchase-summary-title">
     <h2 id="purchase-summary-title">{{ 'management.purchaseSectionTitle' | translate }}</h2>
-    @if (!loading && !loadError && cards.length === 0) {
+    @if (!loading() && !loadError() && cards().length === 0) {
       <p class="empty-state">{{ 'management.purchaseEmpty' | translate }}</p>
     }
-    @if (purchaseSummaries.length > 0) {
-      <p-table [value]="purchaseSummaries" styleClass="purchases-table">
+    @if (purchaseSummaries().length > 0) {
+      <p-table [value]="purchaseSummaries()" styleClass="purchases-table">
         <ng-template pTemplate="header">
           <tr>
             <th>{{ 'management.buyer' | translate }}</th>
@@ -229,23 +236,23 @@
     }
   </section>
 
-  @if (deleteConfirmationId; as cardId) {
+  @if (deleteConfirmationId(); as cardId) {
     <app-management-dialog
       [role]="'alertdialog'"
       titleKey="management.deletePurchaseTitle"
       titleId="delete-purchase-title"
       descriptionId="delete-purchase-description"
-      [busy]="saving"
+      [busy]="saving()"
       (dismiss)="cancelDelete()">
       <p id="delete-purchase-description">{{ 'management.confirmDeletePurchase' | translate }}</p>
-      @if (actionError) {
-        <p class="state-message error" role="alert">{{ actionError | translate }}</p>
+      @if (actionError()) {
+        <p class="state-message error" role="alert">{{ actionError() | translate }}</p>
       }
       <div class="form-actions">
-        <button type="button" class="danger-action" [disabled]="saving" (click)="deleteCard(cardId)" pButton>
-          {{ (saving ? 'management.saving' : 'management.confirm') | translate }}
+        <button type="button" class="danger-action" [disabled]="saving()" (click)="deleteCard(cardId)" pButton>
+          {{ (saving() ? 'management.saving' : 'management.confirm') | translate }}
         </button>
-        <button type="button" class="secondary-action" [disabled]="saving" (click)="cancelDelete()" pButton>
+        <button type="button" class="secondary-action" [disabled]="saving()" (click)="cancelDelete()" pButton>
           {{ 'management.cancel' | translate }}
         </button>
       </div>

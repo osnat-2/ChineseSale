@@ -86,7 +86,7 @@ describe('Card', () => {
     component.loadCards();
     fixture.detectChanges();
 
-    expect(component.cardGroups.length).toBe(1);
+    expect(component.cardGroups().length).toBe(1);
     expect(fixture.nativeElement.querySelector('.card-review-list li')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Cards did not update; previous list remains.');
     expect(fixture.nativeElement.querySelector('.purchase-error button')?.textContent).toContain('Retry');
@@ -112,7 +112,24 @@ describe('Card', () => {
     expect(fixture.nativeElement.querySelectorAll('ul li').length).toBe(1);
     expect(fixture.nativeElement.querySelector('ul li').textContent).toContain('Number of cards: 1');
     expect(fixture.nativeElement.textContent).not.toContain('Card #12');
-    expect(component.successMessage).toBe('');
+    expect(component.successMessage()).toBe('');
+  });
+
+  it('keeps the card visible and shows an error when removal fails under OnPush', () => {
+    cardService.getMyCards.and.returnValue(of({
+      success: true,
+      data: [{ id: 12, presentId: 4, present: { id: 4, name: 'Laptop' }, isPaid: false }]
+    }));
+    cardService.removeCard.and.returnValue(throwError(() => new Error('offline')));
+    component.loadCards();
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button.remove-card-action') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.card-review-list li')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('The card could not be removed.');
   });
 
   it('shows the local removal fallback when the endpoint returns no message', () => {
@@ -136,6 +153,6 @@ describe('Card', () => {
 
     component.removeCard(group);
 
-    expect(component.successMessage).toBe('card.removeSuccess');
+    expect(component.successMessage()).toBe('card.removeSuccess');
   });
 });

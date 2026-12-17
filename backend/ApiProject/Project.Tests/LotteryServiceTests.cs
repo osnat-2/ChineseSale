@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using AutoMapper;
 using Project.Bll;
 using Project.Dal;
 using Project.Dto;
 using Project.Json;
 using Project.Models;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 using Xunit;
 
 namespace Project.Tests;
@@ -228,6 +230,55 @@ public class LotteryServiceTests
 
         Assert.NotNull(openLottery);
         Assert.Equal(openByBusinessRule.Id, openLottery.Id);
+    }
+
+    [Fact]
+    public async Task GetOpenLotteryAsync_ReturnsIsoDateForOpenLottery()
+    {
+        await using var context = CreateContext();
+        var lottery = CreateLottery(2026, LotteryStatus.Closed);
+        lottery.Time = new DateOnly(2026, 11, 1);
+        lottery.IsMadeOut = false;
+        context.Lottery.Add(lottery);
+        await context.SaveChangesAsync();
+
+        var service = new LotteryService(
+            new LotteryDal(context, new LoggerFactory().CreateLogger<LotteryDal>()),
+            new MapperConfiguration(_ => { }).CreateMapper());
+        var response = await service.GetOpenLotteryAsync();
+
+        Assert.True(response.IsOpen);
+        Assert.Equal(new DateOnly(2026, 11, 1), response.Time);
+
+        var settings = new JsonSerializerSettings
+        {
+            ContractResolver = new CamelCasePropertyNamesContractResolver(),
+        };
+        settings.Converters.Add(new DateOnlyJsonConverter());
+        var json = JsonConvert.SerializeObject(response, settings);
+        Assert.Contains("\"time\":\"2026-11-01\"", json);
+    }
+
+    [Fact]
+    public async Task GetOpenLotteryAsync_ReturnsNullDateWhenNoLotteryIsOpen()
+    {
+        await using var context = CreateContext();
+        var service = new LotteryService(
+            new LotteryDal(context, new LoggerFactory().CreateLogger<LotteryDal>()),
+            new MapperConfiguration(_ => { }).CreateMapper());
+
+        var response = await service.GetOpenLotteryAsync();
+
+        Assert.False(response.IsOpen);
+        Assert.Null(response.Time);
+
+        var settings = new JsonSerializerSettings
+        {
+            ContractResolver = new CamelCasePropertyNamesContractResolver(),
+        };
+        settings.Converters.Add(new DateOnlyJsonConverter());
+        var json = JsonConvert.SerializeObject(response, settings);
+        Assert.Contains("\"time\":null", json);
     }
 
     private static AppDBContext CreateContext()

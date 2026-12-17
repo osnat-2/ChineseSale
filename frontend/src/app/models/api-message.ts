@@ -37,7 +37,42 @@ export function readHttpErrorMessage(error: unknown): string | null {
     return null;
   }
 
-  return readApiResponseMessage(error.error, true)?.message ?? null;
+  const body: unknown = error.error;
+  const responseMessage = readApiResponseMessage(body, true)?.message;
+  if (responseMessage) {
+    return responseMessage;
+  }
+
+  if (typeof body !== 'object' || body === null) {
+    return null;
+  }
+
+  const validationErrors = 'errors' in body ? formatValidationErrors(body.errors) : null;
+  const detail = 'detail' in body && typeof body.detail === 'string' ? body.detail.trim() : '';
+  const title = 'title' in body && typeof body.title === 'string' ? body.title.trim() : '';
+  if (validationErrors) {
+    return [detail || title, validationErrors].filter(Boolean).join(' ');
+  }
+
+  return detail || title || null;
+}
+
+// ASP.NET Core validation problem responses group messages by DTO field; keep every field visible in one form alert.
+function formatValidationErrors(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+
+  const entries = Object.entries(value).flatMap(([field, messages]) => {
+    const fieldMessages = Array.isArray(messages)
+      ? messages.filter((message): message is string => typeof message === 'string' && !!message.trim())
+      : typeof messages === 'string' && messages.trim()
+        ? [messages]
+        : [];
+    return fieldMessages.map((message) => `${field}: ${message.trim()}`);
+  });
+
+  return entries.length ? entries.join(' ') : null;
 }
 
 export function readHttpErrorCode(error: unknown): string | null {

@@ -3,46 +3,40 @@
     <h1 class="auth-title">{{ 'auth.registerTitle' | translate }}</h1>
 
     <!-- Error Message -->
-    @if (errorMessage) {
-      <div class="alert alert-error" role="alert">
-        <span class="alert-icon">⚠</span>
-        <p class="alert-text">{{ errorMessage | translate }}</p>
+    @if (errorMessage()) {
+      <div class="auth-alert auth-alert-error" role="alert">
+        <span class="auth-alert-icon">⚠</span>
+        <p class="auth-alert-text">{{ errorMessage() | translate }}</p>
       </div>
     }
 
     <!-- Success Message -->
-    @if (successMessage) {
-      <div class="alert alert-success" role="status">
-        <span class="alert-icon">✓</span>
-        <p class="alert-text">{{ successMessage | translate }}</p>
+    @if (successMessage()) {
+      <div class="auth-alert auth-alert-success" role="status">
+        <span class="auth-alert-icon">✓</span>
+        <p class="auth-alert-text">{{ successMessage() | translate }}</p>
       </div>
     }
 
     <!-- Register Form -->
-    <form [formGroup]="registerForm" (ngSubmit)="register()" class="auth-form" [attr.aria-busy]="isSubmitting">
+    <form [formGroup]="registerForm" (ngSubmit)="register($event)" class="auth-form" [attr.aria-busy]="isSubmitting()">
       <!-- Name Field -->
       <div class="form-group">
         <label for="name" class="form-label">{{ 'auth.fullName' | translate }}</label>
         <input
           id="name"
           type="text"
+          autocomplete="name"
           formControlName="name"
           class="form-input"
           [placeholder]="'auth.namePlaceholder' | translate"
-          [disabled]="isSubmitting"
-          [attr.aria-invalid]="registerForm.get('name')?.invalid && registerForm.get('name')?.touched ? 'true' : null"
-          [attr.aria-describedby]="registerForm.get('name')?.invalid && registerForm.get('name')?.touched ? 'register-name-error' : null" pInputText
+          [attr.aria-invalid]="registerForm.controls.name.invalid && (registerForm.controls.name.touched || registerForm.controls.name.dirty) ? 'true' : null"
+          [attr.aria-describedby]="registerForm.controls.name.invalid && (registerForm.controls.name.touched || registerForm.controls.name.dirty) ? 'register-name-error' : null" pInputText
         />
-        @if (registerForm.get('name')?.invalid && registerForm.get('name')?.touched) {
-          <div id="register-name-error" class="error-message">
-            @if (registerForm.get('name')?.hasError('required')) {
-              <span>{{ 'auth.nameRequired' | translate }}</span>
-            }
-            @if (registerForm.get('name')?.hasError('minlength')) {
-              <span>{{ 'auth.nameMin' | translate }}</span>
-            }
-          </div>
-        }
+        <app-form-field-error
+          id="register-name-error"
+          [control]="registerForm.controls.name"
+          [messages]="fieldErrorMessages.name" />
       </div>
 
       <!-- Email Field -->
@@ -51,23 +45,17 @@
         <input
           id="email"
           type="email"
+          autocomplete="email"
           formControlName="email"
           class="form-input"
           [placeholder]="'auth.emailPlaceholder' | translate"
-          [disabled]="isSubmitting"
-          [attr.aria-invalid]="registerForm.get('email')?.invalid && registerForm.get('email')?.touched ? 'true' : null"
-          [attr.aria-describedby]="registerForm.get('email')?.invalid && registerForm.get('email')?.touched ? 'register-email-error' : null" pInputText
+          [attr.aria-invalid]="registerForm.controls.email.invalid && (registerForm.controls.email.touched || registerForm.controls.email.dirty) ? 'true' : null"
+          [attr.aria-describedby]="registerForm.controls.email.invalid && (registerForm.controls.email.touched || registerForm.controls.email.dirty) ? 'register-email-error' : null" pInputText
         />
-        @if (registerForm.get('email')?.invalid && registerForm.get('email')?.touched) {
-          <div id="register-email-error" class="error-message">
-            @if (registerForm.get('email')?.hasError('required')) {
-              <span>{{ 'auth.emailRequired' | translate }}</span>
-            }
-            @if (registerForm.get('email')?.hasError('email')) {
-              <span>{{ 'auth.emailInvalid' | translate }}</span>
-            }
-          </div>
-        }
+        <app-form-field-error
+          id="register-email-error"
+          [control]="registerForm.controls.email"
+          [messages]="fieldErrorMessages.email" />
       </div>
 
       <!-- Phone Field -->
@@ -76,26 +64,17 @@
         <input
           id="phone"
           type="tel"
+          autocomplete="tel"
           formControlName="phone"
           class="form-input"
           [placeholder]="'auth.phonePlaceholder' | translate"
-          [disabled]="isSubmitting"
-          [attr.minlength]="phoneMinLength"
-          [attr.maxlength]="phoneMaxLength"
-          [attr.pattern]="phonePattern"
-          [attr.aria-invalid]="registerForm.get('phone')?.invalid && registerForm.get('phone')?.touched ? 'true' : null"
-          [attr.aria-describedby]="registerForm.get('phone')?.invalid && registerForm.get('phone')?.touched ? 'register-phone-error' : null" pInputText
+          [attr.aria-invalid]="registerForm.controls.phone.invalid && (registerForm.controls.phone.touched || registerForm.controls.phone.dirty) ? 'true' : null"
+          [attr.aria-describedby]="registerForm.controls.phone.invalid && (registerForm.controls.phone.touched || registerForm.controls.phone.dirty) ? 'register-phone-error' : null" pInputText
         />
-        @if (registerForm.get('phone')?.invalid && registerForm.get('phone')?.touched) {
-          <div id="register-phone-error" class="error-message">
-            @if (registerForm.get('phone')?.hasError('required')) {
-              <span>{{ 'auth.phoneRequired' | translate }}</span>
-            }
-            @if (registerForm.get('phone')?.hasError('minlength') || registerForm.get('phone')?.hasError('maxlength') || registerForm.get('phone')?.hasError('pattern')) {
-              <span>{{ 'auth.phoneMin' | translate }}</span>
-            }
-          </div>
-        }
+        <app-form-field-error
+          id="register-phone-error"
+          [control]="registerForm.controls.phone"
+          [messages]="fieldErrorMessages.phone" />
       </div>
 
       <!-- Password Field -->
@@ -105,32 +84,25 @@
         <input
           id="password"
           type="password"
+          autocomplete="new-password"
           formControlName="password"
           class="form-input"
           [placeholder]="'auth.createPassword' | translate"
-          [disabled]="isSubmitting"
-          [attr.minlength]="passwordMinLength"
-          [attr.aria-invalid]="registerForm.get('password')?.invalid && registerForm.get('password')?.touched ? 'true' : null"
-          [attr.aria-describedby]="registerForm.get('password')?.invalid && registerForm.get('password')?.touched ? 'register-password-error' : null" pInputText
+          [attr.aria-invalid]="registerForm.controls.password.invalid && (registerForm.controls.password.touched || registerForm.controls.password.dirty) ? 'true' : null"
+          [attr.aria-describedby]="registerForm.controls.password.invalid && (registerForm.controls.password.touched || registerForm.controls.password.dirty) ? 'register-password-error' : null" pInputText
         />
-        @if (registerForm.get('password')?.invalid && registerForm.get('password')?.touched) {
-          <div id="register-password-error" class="error-message">
-            @if (registerForm.get('password')?.hasError('required')) {
-              <span>{{ 'auth.passwordRequired' | translate }}</span>
-            }
-            @if (registerForm.get('password')?.hasError('minlength')) {
-              <span>{{ 'auth.passwordMinLength' | translate }}</span>
-            }
-          </div>
-        }
+        <app-form-field-error
+          id="register-password-error"
+          [control]="registerForm.controls.password"
+          [messages]="fieldErrorMessages.password" />
       </div>
 
       <!-- Submit Button -->
       <button
         type="submit"
-        class="btn btn-primary"
-        [disabled]="registerForm.invalid || isSubmitting" pButton>
-        {{ isSubmitting ? ('auth.registering' | translate) : ('auth.registerTitle' | translate) }}
+        class="auth-submit"
+        [disabled]="isSubmitting()" pButton>
+        {{ isSubmitting() ? ('auth.registering' | translate) : ('auth.registerTitle' | translate) }}
       </button>
     </form>
 
@@ -138,7 +110,7 @@
     <div class="auth-footer">
       <p class="footer-text">
         {{ 'auth.hasAccount' | translate }}
-        <a routerLink="/login" [queryParams]="returnUrl ? { returnUrl: returnUrl } : null" class="auth-link">{{ 'auth.loginLink' | translate }}</a>
+        <a routerLink="/login" [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : null" class="auth-link">{{ 'auth.loginLink' | translate }}</a>
       </p>
     </div>
   </div>
