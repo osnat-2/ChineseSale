@@ -152,10 +152,9 @@
           <li>
         <div>
           <h3>{{ present.name || ('personal.presentUnavailable' | translate) }}</h3>
-          <p class="present-category">
-            <span>{{ 'catalog.category' | translate }}:</span>
+          <span class="category-tag">
             <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-          </p>
+          </span>
           @if (present.description) {
             <p>{{ present.description }}</p>
           }
@@ -232,7 +231,10 @@
         }
         <div class="personal-present-grid">
           @for (summary of paidCardSummaries(); track summary.presentId) {
-            <article class="personal-present-card">
+            <article class="personal-present-card gift-card">
+            <span class="category-tag gift-card-category">
+              <bdi>{{ summary.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+            </span>
             <div class="personal-present-image">
               <img
                 [src]="(summary.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
@@ -242,10 +244,6 @@
             <div class="personal-present-content">
               <p class="personal-present-label">{{ 'catalog.present' | translate }}</p>
               <h4>{{ summary.presentName || ('personal.presentUnavailable' | translate) }}</h4>
-              <p class="present-category">
-                <span>{{ 'catalog.category' | translate }}:</span>
-                <bdi>{{ summary.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-              </p>
               @if (summary.description) {
                 <p class="personal-present-description">{{ summary.description }}</p>
               }
@@ -277,7 +275,10 @@
         }
         <div class="personal-present-grid">
           @for (summary of unpaidCardSummaries(); track summary.presentId) {
-            <article class="personal-present-card">
+            <article class="personal-present-card gift-card">
+            <span class="category-tag gift-card-category">
+              <bdi>{{ summary.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+            </span>
             <div class="personal-present-image">
               <img
                 [src]="(summary.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
@@ -287,10 +288,6 @@
             <div class="personal-present-content">
               <p class="personal-present-label">{{ 'catalog.present' | translate }}</p>
               <h4>{{ summary.presentName || ('personal.presentUnavailable' | translate) }}</h4>
-              <p class="present-category">
-                <span>{{ 'catalog.category' | translate }}:</span>
-                <bdi>{{ summary.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-              </p>
               @if (summary.description) {
                 <p class="personal-present-description">{{ summary.description }}</p>
               }

@@ -242,7 +242,13 @@
   @if (filteredPresents().length > 0) {
     <div class="management-cards" [attr.aria-busy]="loadingPresents()">
       @for (present of filteredPresents(); track present.id) {
-        <article class="management-card">
+        <article class="management-card gift-card">
+      <span class="category-tag gift-card-category">{{ categoryName(present) || ('catalog.categoryUnavailable' | translate) }}</span>
+      <img
+        class="gift-card-image"
+        [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
+        [alt]="present.name"
+        appImageFallback />
       <div class="card-heading">
         <h2>{{ present.name }}</h2>
         <p-tag
@@ -252,7 +258,6 @@
       </div>
       <p>{{ present.description }}</p>
       <dl>
-        <div><dt>{{ 'management.category' | translate }}</dt><dd>{{ categoryName(present) || ('catalog.categoryUnavailable' | translate) }}</dd></div>
         <div><dt>{{ 'management.quantity' | translate }}</dt><dd>{{ present.quantity }}</dd></div>
         <div><dt>{{ 'management.price' | translate }}</dt><dd>{{ present.price | localizedCurrency:'ILS' }}</dd></div>
       </dl>

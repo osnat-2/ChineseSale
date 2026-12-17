@@ -54,6 +54,8 @@ describe('Home', () => {
 
   it('loads the open lottery once and shows the countdown only when a date is available', () => {
     expect(lotteryService.getOpenLottery).toHaveBeenCalledTimes(1);
+    const home = fixture.nativeElement.querySelector('.home-page') as HTMLElement;
+    expect(home.firstElementChild?.classList.contains('home-lottery')).toBeTrue();
     expect(fixture.nativeElement.querySelector('app-lottery-countdown')).toBeTruthy();
 
     component.openLottery.set({ isOpen: false, lotteryId: null, year: null, time: null });

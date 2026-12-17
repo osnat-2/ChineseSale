@@ -38,27 +38,50 @@
     <section class="card-review info-card" [attr.aria-busy]="loading() || submitting()">
       <div class="card-review-heading">
         <h2>{{ 'card.selection' | translate }}</h2>
-        <span>{{ 'card.selectedCount' | translate:{count: totalCardCount()} }}</span>
+        <span class="selected-count">{{ 'card.selectedCount' | translate:{count: totalCardCount()} }}</span>
       </div>
       <ul class="card-review-list">
         @for (group of cardGroups(); track group.presentId) {
-          <li>
-            <div class="card-present">
-              <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
-              <p class="present-category">
-                <span>{{ 'catalog.category' | translate }}:</span>
-                <bdi>{{ group.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-              </p>
-              <p>{{ 'card.cardCount' | translate:{count: group.cards.length} }}</p>
+          <!-- The image and text form one ticket-like card, so the quantity and remove action stay easy to scan. -->
+          <li class="gift-ticket gift-card">
+            <div class="ticket-category">
+              @if (group.categoryName) {
+                <span class="category-tag"><bdi>{{ group.categoryName }}</bdi></span>
+              } @else {
+                <span class="category-tag category-unavailable">
+                  {{ 'catalog.categoryUnavailable' | translate }}
+                </span>
+              }
             </div>
-            <button
-              type="button"
-              class="remove-card-action"
-              (click)="removeCard(group)"
-              [disabled]="submitting() || loading()"
-              [attr.aria-label]="'card.removeOneFor' | translate:{name: group.presentName || ('card.presentUnavailable' | translate)}" pButton>
-              {{ 'card.removeOne' | translate }}
-            </button>
+            <div class="ticket-image">
+              <img
+                [src]="(group.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
+                [alt]="group.presentName || ('card.presentUnavailable' | translate)"
+                appImageFallback />
+            </div>
+            <div class="ticket-content">
+              <div class="ticket-heading">
+                <div class="ticket-title">
+                  <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
+                </div>
+                <span class="quantity-badge">{{ 'card.cardCount' | translate:{count: group.cards.length} }}</span>
+              </div>
+              <div class="ticket-footer">
+                @if (group.unitPrice > 0) {
+                  <strong class="ticket-price">
+                    {{ group.unitPrice * group.cards.length | localizedCurrency:'ILS' }}
+                  </strong>
+                }
+                <button
+                  type="button"
+                  class="remove-card-action"
+                  (click)="removeCard(group)"
+                  [disabled]="submitting() || loading()"
+                  [attr.aria-label]="'card.removeOneFor' | translate:{name: group.presentName || ('card.presentUnavailable' | translate)}" pButton>
+                  {{ 'card.removeOne' | translate }}
+                </button>
+              </div>
+            </div>
           </li>
         }
       </ul>

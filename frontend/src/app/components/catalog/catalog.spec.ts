@@ -83,7 +83,9 @@ describe('Catalog', () => {
 
   it('shows the open lottery countdown and hides it when there is no open lottery', () => {
     expect(lotteryService.getOpenLottery).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.querySelector('app-lottery-countdown')).toBeTruthy();
+    const catalog = fixture.nativeElement.querySelector('.catalog-page') as HTMLElement;
+    const countdown = fixture.nativeElement.querySelector('app-lottery-countdown') as HTMLElement;
+    expect(catalog.firstElementChild).toBe(countdown);
 
     component.openLottery.set({ isOpen: false, lotteryId: null, year: null, time: null });
     fixture.detectChanges();
@@ -97,8 +99,8 @@ describe('Catalog', () => {
     fixture.detectChanges();
 
     const cards = fixture.nativeElement.querySelectorAll('.present-card');
-    expect(cards[0].querySelector('.present-category')?.textContent).toContain('Books');
-    expect(cards[1].querySelector('.present-category')?.textContent).toContain('Category unavailable');
+    expect(cards[0].querySelector('.category-tag')?.textContent).toContain('Books');
+    expect(cards[1].querySelector('.category-tag')?.textContent).toContain('Category unavailable');
   });
 
   it('uses the available placeholder when a present image fails to load', () => {
