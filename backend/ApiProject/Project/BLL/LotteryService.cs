@@ -27,7 +27,8 @@ namespace Project.Bll
             {
                 IsOpen = lottery != null,
                 LotteryId = lottery?.Id,
-                Year = lottery?.Time.Year
+                Year = lottery?.Time.Year,
+                Time = lottery?.Time
             };
         }
 

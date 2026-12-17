@@ -138,11 +138,25 @@
           </button>
         }
       </div>
+      <label for="user-role-filter">{{ 'management.filterByRole' | translate }}</label>
+      <p-select
+        inputId="user-role-filter"
+        [options]="roleFilterOptions()"
+        optionLabel="name"
+        optionValue="value"
+        [formControl]="roleFilterControl">
+        <ng-template #item let-option>
+          {{ option.value === '' ? ('management.allRoles' | translate) : option.value === 'donor' ? ('management.donorRole' | translate) : option.name }}
+        </ng-template>
+        <ng-template #selectedItem let-option>
+          {{ option.value === '' ? ('management.allRoles' | translate) : option.value === 'donor' ? ('management.donorRole' | translate) : option.name }}
+        </ng-template>
+      </p-select>
     </div>
   }
   @if (!loading() && !loadError() && users().length > 0 && !filteredUsers().length) {
     <p class="empty-state">
-      {{ 'management.noSearchResults' | translate }}
+      {{ 'management.noFilterResults' | translate }}
     </p>
   }
 
@@ -162,6 +176,12 @@
         <div><dt>{{ 'management.phone' | translate }}</dt><dd>{{ user.phone }}</dd></div>
         <div><dt>{{ 'management.role' | translate }}</dt><dd>{{ user.roleName }}</dd></div>
       </dl>
+      @if (user.roleName.trim().toLocaleLowerCase() === 'donor') {
+        <app-donor-gifts
+          [gifts]="getPresentsForDonor(user.id)"
+          [loading]="presentsLoading()"
+          [loadError]="presentsLoadError()" />
+      }
       <div class="card-actions">
         <button type="button" class="secondary-action" (click)="openEditForm(user)" pButton>
           {{ 'management.update' | translate }}

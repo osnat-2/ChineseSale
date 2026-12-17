@@ -7,8 +7,9 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { managedUserModel } from '../../../models/managed-user';
+import { presentModel } from '../../../models/present';
 import { roleModel } from '../../../models/role';
 import { RoleService } from '../../../services/roleService/role-service';
 import { PrimeUiModule } from '../../../prime-ui.module';
@@ -24,6 +25,8 @@ import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { hasApiResponseMessage, readHttpErrorMessage } from '../../../models/api-message';
 import { ManagementDialogComponent } from '../management-dialog/management-dialog';
 import { Search } from '../../search/search';
+import { PresentService } from '../../../services/presentService/present-service';
+import { DonorGiftsComponent } from '../shared/donor-gifts/donor-gifts';
 import {
   EMAIL_MAX_LENGTH,
   EMAIL_PATTERN,
@@ -54,19 +57,29 @@ type ManagedUserFormControls = {
 
 @Component({
   selector: 'app-user-management',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, SelectModule, TagModule, Search, FormFieldError],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ManagementDialogComponent, PrimeUiModule, CheckboxModule, SelectModule, TagModule, Search, FormFieldError, DonorGiftsComponent],
   templateUrl: './user-management.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UserManagement implements OnInit {
   private readonly userService = inject(UserManagementService);
   private readonly roleService = inject(RoleService);
+  private readonly presentService = inject(PresentService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  readonly roleFilter = signal('');
+
+  // The optional state predicate composes role selection with the shared search filter.
   private readonly state = createManagementState<managedUserModel>({
     matchesSearch: (user, query) =>
       [user.name, user.email, user.phone, user.roleName]
         .some((value) => value.toLocaleLowerCase().includes(query)),
+    matchesAdditionalFilters: (user) => {
+      const selectedRole = this.roleFilter();
+      return !selectedRole || user.roleName.trim().toLocaleLowerCase() === selectedRole;
+    },
   });
 
   readonly users = this.state.items;
@@ -81,9 +94,30 @@ export class UserManagement implements OnInit {
   readonly actionError = this.state.actionError;
   readonly actionSuccess = this.state.actionSuccess;
   readonly roles = signal<roleModel[]>([]);
+  readonly roleFilterControl = this.formBuilder.control('');
   readonly roleOptions = computed(() =>
     this.roles().map((role) => ({ ...role, disabled: !role.isActive }))
   );
+  readonly roleFilterOptions = computed(() => [
+    { value: '', name: '' },
+    ...this.roles().map((role) => ({
+      value: role.name.trim().toLocaleLowerCase(),
+      name: role.name,
+    })),
+  ]);
+  readonly presents = signal<presentModel[]>([]);
+  // Group the one catalog response once so each donor card can look up its own gifts.
+  readonly presentsByDonor = computed(() => {
+    const grouped = new Map<number, presentModel[]>();
+    for (const present of this.presents()) {
+      const donorPresents = grouped.get(present.donorId) ?? [];
+      donorPresents.push(present);
+      grouped.set(present.donorId, donorPresents);
+    }
+    return grouped;
+  });
+  readonly presentsLoading = signal(true);
+  readonly presentsLoadError = signal('');
 
   readonly userForm: FormGroup<ManagedUserFormControls> = this.formBuilder.group({
     name: ['', [
@@ -163,12 +197,37 @@ export class UserManagement implements OnInit {
   };
 
   ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const selectedRole = params.get('role')?.trim().toLocaleLowerCase() ?? '';
+      this.roleFilter.set(selectedRole);
+      this.roleFilterControl.setValue(selectedRole, { emitEvent: false });
+    });
+    this.roleFilterControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((role) => this.setRoleFilter(role));
     this.loadUsers();
     this.loadRoles();
+    this.loadPresents();
   }
 
   clearSearch(): void {
     this.searchTerm.set('');
+  }
+
+  setRoleFilter(role: string | null): void {
+    const selectedRole = role?.trim().toLocaleLowerCase() ?? '';
+    this.roleFilter.set(selectedRole);
+    this.roleFilterControl.setValue(selectedRole, { emitEvent: false });
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { role: selectedRole || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  getPresentsForDonor(donorId: number): presentModel[] {
+    return this.presentsByDonor().get(donorId) ?? [];
   }
 
   openAddForm(): void {
@@ -296,6 +355,30 @@ export class UserManagement implements OnInit {
         this.actionError.set('management.rolesLoadFailed');
       },
     });
+  }
+
+  // Include inactive gifts so each donor sees all gifts still linked to their account.
+  private loadPresents(): void {
+    this.presentsLoading.set(true);
+    this.presentsLoadError.set('');
+    this.presentService.getAllPresents({ onlyActive: false })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          if (!result.success) {
+            this.presents.set([]);
+            this.presentsLoadError.set('management.donorPresentsLoadFailed');
+          } else {
+            this.presents.set(result.data ?? []);
+          }
+          this.presentsLoading.set(false);
+        },
+        error: () => {
+          this.presents.set([]);
+          this.presentsLoadError.set('management.donorPresentsLoadFailed');
+          this.presentsLoading.set(false);
+        },
+      });
   }
 
   private createPayload(roleId: number): ManagedUserCreate {

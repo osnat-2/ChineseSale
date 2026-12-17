@@ -31,7 +31,16 @@ describe('Admin', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Admin dashboard');
     expect(compiled.textContent).toContain('Present management');
-    expect(compiled.textContent).toContain('User management');
+    expect(compiled.textContent).toContain('Users & donors management');
+  });
+
+  it('keeps donor administration on the single users card', () => {
+    const links = Array.from(fixture.nativeElement.querySelectorAll('.admin-card')) as HTMLAnchorElement[];
+    const userLink = links.find((link) => link.textContent?.includes('Users & donors management'));
+
+    expect(userLink?.getAttribute('href')).toBe('/admin/users');
+    expect(userLink?.textContent).toContain('donor gifts');
+    expect(links.filter((link) => link.textContent?.toLowerCase().includes('donor')).length).toBe(1);
   });
 
   it('offers lottery management and combines card and purchase management', () => {

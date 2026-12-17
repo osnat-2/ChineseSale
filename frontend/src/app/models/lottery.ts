@@ -11,6 +11,7 @@ export interface OpenLotteryModel {
     isOpen: boolean;
     lotteryId: number | null;
     year: number | null;
+    time?: string | null;
 }
 
 export interface LotteryDrawPresentResultModel {

@@ -20,7 +20,12 @@ describe('Catalog', () => {
   const categoryService = { getAllCategories: jasmine.createSpy().and.returnValue(of({ success: true, data: [] })) };
   const cardService = { addCard: jasmine.createSpy().and.returnValue(of('Card added successfully.')) };
   const lotteryService = {
-    getOpenLottery: jasmine.createSpy().and.returnValue(of({ isOpen: true, lotteryId: 1, year: 2026 })),
+    getOpenLottery: jasmine.createSpy().and.returnValue(of({
+      isOpen: true,
+      lotteryId: 1,
+      year: 2099,
+      time: '2099-12-31',
+    })),
   };
   const isAuthenticated = signal(false);
 
@@ -45,7 +50,12 @@ describe('Catalog', () => {
     presentService.getAllPresents.and.returnValue(of({ success: true, data: [] }));
     categoryService.getAllCategories.and.returnValue(of({ success: true, data: [] }));
     cardService.addCard.and.returnValue(of('Card added successfully.'));
-    lotteryService.getOpenLottery.and.returnValue(of({ isOpen: true, lotteryId: 1, year: 2026 }));
+    lotteryService.getOpenLottery.and.returnValue(of({
+      isOpen: true,
+      lotteryId: 1,
+      year: 2099,
+      time: '2099-12-31',
+    }));
     isAuthenticated.set(false);
     await TestBed.configureTestingModule({
       imports: [Catalog],
@@ -69,6 +79,17 @@ describe('Catalog', () => {
   it('shows the empty state when the API returns no active presents', () => {
     expect(component.presents()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('There are no active presents right now.');
+  });
+
+  it('shows the open lottery countdown and hides it when there is no open lottery', () => {
+    expect(lotteryService.getOpenLottery).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('app-lottery-countdown')).toBeTruthy();
+
+    component.openLottery.set({ isOpen: false, lotteryId: null, year: null, time: null });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-lottery-countdown')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No lottery is open for ticket purchases right now.');
   });
 
   it('shows the API category name or a clear fallback on present cards', () => {
@@ -123,23 +144,24 @@ describe('Catalog', () => {
     expect(fixture.nativeElement.textContent).toContain('There are no active presents right now.');
   });
 
-  it('keeps category and sort filters on the API request while search stays client-side', () => {
+  it('combines category and search client-side without another presents request', () => {
+    const present = { ...createPresent(1), name: 'Handmade gift', categoryId: 1 };
+    const otherPresent = { ...createPresent(2), name: 'Handmade bowl', categoryId: 2 };
+    presentService.getAllPresents.and.returnValue(of({ success: true, data: [present, otherPresent] }));
+    component.loadPresents();
+    fixture.detectChanges();
+
     component.search.set('  handmade  ');
     component.categoryId.set('2');
-    component.filterForm.setValue({ sortBy: 'price', sortDirection: 'desc' });
+    fixture.detectChanges();
 
-    component.loadPresents();
-
-    expect(presentService.getAllPresents).toHaveBeenCalledWith({
-      categoryId: 2,
-      sortBy: 'price',
-      sortDirection: 'desc',
-    });
+    expect(component.filteredPresents()).toEqual([otherPresent]);
+    expect(presentService.getAllPresents).toHaveBeenCalledWith({ onlyActive: true });
   });
 
-  it('matches catalogue search against present names, descriptions, and category names', () => {
+  it('matches catalogue search against present names and descriptions', () => {
     const present = createPresent(1);
-    const otherPresent = { ...createPresent(2), categoryId: 2, categoryName: 'Home goods' };
+    const otherPresent = { ...createPresent(2), categoryId: 2, description: 'Home goods' };
     presentService.getAllPresents.and.returnValue(of({
       success: true,
       data: [present, otherPresent],
@@ -152,16 +174,10 @@ describe('Catalog', () => {
 
     expect(component.filteredPresents()).toEqual([otherPresent]);
     expect(fixture.nativeElement.querySelectorAll('.present-card').length).toBe(1);
-    expect(fixture.nativeElement.textContent).toContain('Present 2');
-    expect(fixture.nativeElement.textContent).toContain('Home goods');
-    expect(presentService.getAllPresents).toHaveBeenCalledWith({
-      categoryId: undefined,
-      sortBy: 'name',
-      sortDirection: 'asc',
-    });
+    expect(presentService.getAllPresents).toHaveBeenCalledWith({ onlyActive: true });
   });
 
-  it('applies the latest search value when filters are submitted before debounce', () => {
+  it('applies the latest search value immediately while typing', () => {
     const present = createPresent(1);
     const otherPresent = { ...createPresent(2), name: 'Handmade gift' };
     presentService.getAllPresents.and.returnValue(of({
@@ -174,7 +190,6 @@ describe('Catalog', () => {
     const input = fixture.nativeElement.querySelector('#catalog-search') as HTMLInputElement;
     input.value = 'handmade';
     input.dispatchEvent(new Event('input'));
-    component.applyFilters();
     fixture.detectChanges();
 
     expect(component.search()).toBe('handmade');
@@ -184,24 +199,82 @@ describe('Catalog', () => {
   it('clears only the search query and reapplies the other selected filters', () => {
     component.search.set('handmade');
     component.categoryId.set('2');
-    component.filterForm.setValue({ sortBy: 'price', sortDirection: 'desc' });
+    component.sortBy.set('price');
+    component.sortDirection.set('desc');
     fixture.detectChanges();
 
     const clearSearchButton = fixture.nativeElement.querySelector(
-      '.catalog-search-control button'
+      '.catalog-search-control .clear-search'
     ) as HTMLButtonElement;
-    expect(clearSearchButton.textContent).toContain('Clear search');
-    expect(fixture.nativeElement.querySelector('.catalog-search-field label')?.textContent)
-      .toContain('Search presents');
+    expect(clearSearchButton.getAttribute('aria-label')).toBe('Clear search');
     clearSearchButton.click();
     fixture.detectChanges();
 
     expect(component.search()).toBe('');
     expect(component.categoryId()).toBe('2');
-    expect(component.filterForm.controls.sortBy.value).toBe('price');
-    expect(component.filterForm.controls.sortDirection.value).toBe('desc');
-    expect(presentService.getAllPresents).toHaveBeenCalledWith({
-      categoryId: 2,
+    expect(component.sortBy()).toBe('price');
+    expect(component.sortDirection()).toBe('desc');
+  });
+
+  it('toggles sort direction in the segmented control and exposes its pressed state', () => {
+    component.presents.set([
+      { ...createPresent(1), name: 'Zulu', price: 20 },
+      { ...createPresent(2), name: 'Alpha', price: 10 },
+    ]);
+    fixture.detectChanges();
+
+    const nameSort = fixture.nativeElement.querySelectorAll('.sort-pill')[0] as HTMLButtonElement;
+    nameSort.click();
+    fixture.detectChanges();
+
+    expect(component.sortBy()).toBe('name');
+    expect(component.sortDirection()).toBe('desc');
+    expect(nameSort.getAttribute('aria-pressed')).toBe('true');
+
+    nameSort.click();
+    fixture.detectChanges();
+    expect(component.sortDirection()).toBe('asc');
+  });
+
+  it('combines category chips with search and clears all active filters', () => {
+    component.categories.set([
+      { id: 1, name: 'Books', isActive: true },
+      { id: 2, name: 'Home', isActive: true },
+    ] as never);
+    component.presents.set([
+      { ...createPresent(1), categoryId: 1, name: 'Desk', description: 'Wooden desk' },
+      { ...createPresent(2), categoryId: 2, name: 'Home gift', description: 'A gift' },
+    ]);
+    fixture.detectChanges();
+
+    const homeChip = Array.from(fixture.nativeElement.querySelectorAll('.category-chip'))[2] as HTMLButtonElement;
+    homeChip.click();
+    const input = fixture.nativeElement.querySelector('#catalog-search') as HTMLInputElement;
+    input.value = 'gift';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component.categoryId()).toBe('2');
+    expect(component.filteredPresents().map((present) => present.id)).toEqual([2]);
+
+    const clearButton = fixture.nativeElement.querySelector('.clear-filters') as HTMLButtonElement;
+    clearButton.click();
+    fixture.detectChanges();
+    expect(component.searchTerm()).toBe('');
+    expect(component.categoryId()).toBe('');
+    expect(component.sortBy()).toBe('name');
+    expect(component.sortDirection()).toBe('asc');
+  });
+
+  it('builds catalog URL params from search, category, and sort signals', () => {
+    component.searchTerm.set('  handmade ');
+    component.categoryId.set('2');
+    component.sortBy.set('price');
+    component.sortDirection.set('desc');
+
+    expect(component.catalogQueryParams()).toEqual({
+      search: 'handmade',
+      categoryId: '2',
       sortBy: 'price',
       sortDirection: 'desc',
     });

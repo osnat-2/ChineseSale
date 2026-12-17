@@ -1189,3 +1189,74 @@ Validation:
 - `npm run build`: passed; existing initial-bundle and Catalog/Personal Area style budget warnings remain.
 - `npm test -- --watch=false`: 279 passed, 0 failed.
 - `git diff --check`: passed.
+
+## Donor Management Merge (2026-12-11)
+
+**Status:** Implemented after approval to create donors through `/api/admin/users`; no backend changes.
+
+- Added a role filter to user management using the existing `createManagementState` additional-filter predicate, combined with search and synchronized to the `role` query parameter. `/admin/donors` now redirects to `/admin/users?role=donor`; the legacy `/donor` alias remains.
+- Moved donor gift display into a small OnPush component. User management fetches active and inactive presents once, groups them by donor ID, and displays expandable gift lists only for Donor-role users, including the existing image, price, quantity, loading, error, and empty states.
+- Reused the user-management create/update/delete endpoints for donor-role accounts. The approved endpoint retains its existing `CreatedBy` audit assignment and duplicate-email check against non-deleted accounts, including inactive accounts; this differs from the old donor-create endpoint.
+- Kept `DonorService.getAllDonors()` and `donorModel` for the donor selector in present management. Removed donor CRUD methods from the frontend service, the donor-management component/spec/styles, and the unused frontend donor DTO model. Updated bilingual dashboard copy to keep donor management on the single users card.
+- Updated user-management, admin dashboard, route, dialog, and donor-service specs. No C# files, models, migrations, or backend behavior changed.
+
+### Validation
+
+- `npx ng test --watch=false`: 272 passed, 0 failed.
+- `npx ng build`: passed. Existing bundle-size warnings remain (initial bundle 783.95 kB vs 500 kB; Catalog and Personal Area style budgets).
+- `git diff --check`: passed.
+
+## Route Redirect Runtime Fix (2026-12-11)
+
+- Removed the admin guard from the `/admin/donors` redirect; the redirected `/admin/users` route remains protected.
+- Added RouterTestingHarness coverage for the real route configuration, both donor aliases, and incompatible redirect properties across all configured routes.
+- Validation: `npx ng test --watch=false` passed (275 tests); `npx ng build` passed with existing bundle/style budget warnings. Browser checks on `/`, `/login`, and `/admin` reported no console or page errors; unauthenticated `/admin` correctly returned to `/home`.
+
+## Lottery Countdown and Open Date Contract (2026-12-13)
+
+**Status:** Implemented after approval for a minimal additive `GET /api/lottery/open` date field.
+
+- Added nullable `time` to the open-lottery response and map it from the existing `Lottery.Time` (`DateOnly`). The value is serialized as `yyyy-MM-dd` for an open lottery and is `null` when none is open; authorization, validation, models, migrations, and other endpoints are unchanged.
+- Added a reusable OnPush countdown with local date-only parsing, signal-based per-second recomputation, cleanup on destroy, minute-granularity accessible text, responsive four-unit display, reduced-motion handling, and English/Hebrew labels.
+- Integrated it into home and catalog using each page's existing one-time open-lottery request; the catalog retains its existing no-open state.
+
+Changed files:
+
+- Backend: `backend/ApiProject/Project/Dto/LotteryOpenDto.cs`, `backend/ApiProject/Project/BLL/LotteryService.cs`, `backend/ApiProject/Project.Tests/LotteryServiceTests.cs`.
+- Frontend: `frontend/src/app/models/lottery.ts`, `frontend/src/app/i18n/translations.ts`, `frontend/src/app/components/lottery-countdown/*`, `frontend/src/app/components/home/home.ts`, `home.html`, `home.spec.ts`, and `frontend/src/app/components/catalog/catalog.ts`, `catalog.html`, `catalog.spec.ts`.
+
+Validation:
+
+- Backend build passed with 0 errors; existing package vulnerability warnings remain.
+- Backend tests passed: 107/107.
+- Angular tests passed: 286/286.
+- Angular build passed with existing initial bundle and Catalog/Personal Area style budget warnings.
+- `git diff --check` passed.
+
+## Development Demo Data Seed (2026-12-14)
+
+**Status:** Implemented after approval. No model, migration, or API changes.
+
+- Added a Development-only startup seed immediately after built-in role seeding. It checks all presents, including soft-deleted rows, and skips the complete seed if any exist.
+- Seeds six active Hebrew categories, five fictional active Donor-role users through the existing `UserService` password-hashing path, 15 active presents, and an open lottery dated 14 days ahead. Existing same-name categories are reused/reactivated; current-year or already-open lotteries are not duplicated.
+- All database writes use one serializable transaction. Images are copied under regex-valid GUID URLs and removed if the database transaction fails. Existing JPG placeholders are reused as approved, even where an illustration does not match the present.
+- Added README instructions for seeded data, the Development-only donor password, and resetting the database.
+- Added SQLite-backed tests for idempotency, skip-on-present (including soft-deleted), unique donor emails, valid DTO data/password hashes, and the Development-only gate.
+
+Changed backend files:
+
+- `backend/ApiProject/Project/Program.cs`
+- `backend/ApiProject/Project/BLL/DevelopmentDemoDataSeeder.cs`
+- `backend/ApiProject/Project.Tests/DevelopmentDemoDataSeederTests.cs`
+
+Other changed files:
+
+- `README.md`
+- `plan.md`
+
+### Validation
+
+- Backend API solution build passed with 0 errors; existing package vulnerability warnings remain.
+- Full backend test project passed: 112 passed, 0 failed.
+- The running API locked the normal build output, so validation used a separate temporary output directory without stopping it.
+- `git diff --check` passed.

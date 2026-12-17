@@ -1,12 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormControl,
-  FormGroup,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { categoryModel } from '../../models/category';
 import { presentModel } from '../../models/present';
@@ -19,10 +13,9 @@ import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { hasApiResponseMessage, readHttpErrorCode, readHttpErrorMessage } from '../../models/api-message';
 import { PresentImageUrlPipe } from '../../services/presentService/present-image-url.pipe';
 import { PrimeUiModule } from '../../prime-ui.module';
-import { SelectModule } from 'primeng/select';
-import { Search } from '../search/search';
 import { LotteryService } from '../../services/lotteryService/lottery-service';
 import { OpenLotteryModel } from '../../models/lottery';
+import { LotteryCountdown } from '../lottery-countdown/lottery-countdown';
 import { FormFieldError } from '../form-field-error/form-field-error';
 import {
   CARD_QUANTITY_MAX,
@@ -32,15 +25,7 @@ import {
   integerValidator,
 } from '../../validation/validators';
 import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
-
-interface CatalogFilterFormValues {
-  sortBy: PresentQuery['sortBy'];
-  sortDirection: PresentQuery['sortDirection'];
-}
-
-type CatalogFilterFormControls = {
-  [Key in keyof CatalogFilterFormValues]: FormControl<CatalogFilterFormValues[Key]>;
-};
+import { createManagementState } from '../management/shared/management-state';
 
 interface CatalogQuantityFormValues {
   // The selected record ID is part of CardDto too, so validate its server range before posting.
@@ -54,29 +39,20 @@ type CatalogQuantityFormControls = {
 
 @Component({
   selector: 'app-catalog',
-  imports: [ReactiveFormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, SelectModule, Search, FormFieldError],
+  imports: [ReactiveFormsModule, TranslatePipe, LocalizedCurrencyPipe, RouterLink, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, LotteryCountdown, FormFieldError],
   templateUrl: './catalog.html',
   styleUrl: './catalog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Catalog {
-  @ViewChild(Search) private searchInput?: Search;
-
+export class Catalog implements OnInit {
   private readonly formBuilder = inject(NonNullableFormBuilder);
-  readonly filterForm: FormGroup<CatalogFilterFormControls> = this.formBuilder.group({
-    sortBy: this.formBuilder.control<PresentQuery['sortBy']>('name'),
-    sortDirection: this.formBuilder.control<PresentQuery['sortDirection']>('asc'),
-  });
   readonly quantityErrorMessages = {
     required: 'card.invalidQuantity',
     min: 'card.invalidQuantity',
     max: 'card.invalidQuantity',
     integer: 'card.invalidQuantity',
   };
-  readonly presents = signal<presentModel[]>([]);
   readonly categories = signal<categoryModel[]>([]);
-  readonly search = signal('');
-  private readonly loadedSearch = signal('');
   readonly categoryId = signal('');
   readonly loading = signal(true);
   readonly errorMessage = signal('');
@@ -91,6 +67,8 @@ export class Catalog {
   readonly openLotteryLoading = signal(true);
   readonly openLotteryError = signal(false);
   readonly maximumQuantity = CARD_QUANTITY_MAX;
+  readonly sortBy = signal<PresentQuery['sortBy']>('name');
+  readonly sortDirection = signal<PresentQuery['sortDirection']>('asc');
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly presentService = inject(PresentService);
@@ -100,19 +78,41 @@ export class Catalog {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly isAuthenticated = inject(AuthService).isAuthenticated;
+  private readonly state = createManagementState<presentModel>({
+    matchesSearch: (present, query) =>
+      [present.name, present.description]
+        .some((value) => value?.toLocaleLowerCase().includes(query)),
+    matchesAdditionalFilters: (present) => {
+      const selectedCategoryId = this.categoryId();
+      return !selectedCategoryId || String(present.categoryId) === selectedCategoryId;
+    },
+  });
+  readonly presents = this.state.items;
+  readonly searchTerm = this.state.searchTerm;
+  readonly search = this.searchTerm;
 
-  // Signal-backed results and computed filters notify the OnPush view after API callbacks.
+  // כל ערך סינון ומיון נשמר ב־URL כדי ששינוי רענון והיסטוריית דפדפן ישמרו את התצוגה.
+  private readonly syncCatalogUrl = effect(() => {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        search: this.searchTerm().trim() || null,
+        categoryId: this.categoryId() || null,
+        sortBy: this.sortBy(),
+        sortDirection: this.sortDirection(),
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  // טעינה אחת של מתנות פעילות מספקת את כל הסינון והמיון המיידי בצד הלקוח.
   ngOnInit(): void {
     this.loadOpenLottery();
-    const query = this.route.snapshot.queryParamMap;
-    this.search.set(query.get('search') ?? '');
-    this.loadedSearch.set(this.search().trim());
-    const categoryId = query.get('categoryId') ?? '';
-    this.categoryId.set(Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? categoryId : '');
-    this.filterForm.setValue({
-      sortBy: query.get('sortBy') === 'price' ? 'price' : 'name',
-      sortDirection: query.get('sortDirection') === 'desc' ? 'desc' : 'asc',
-    });
+    this.restoreQueryState(this.route.snapshot.queryParamMap);
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((query) => this.restoreQueryState(query));
     this.loadCategories();
     this.loadPresents();
   }
@@ -138,14 +138,7 @@ export class Catalog {
   loadPresents(): void {
     this.loading.set(true);
     this.errorMessage.set('');
-    const filters = this.filterForm.getRawValue();
-    const query: PresentQuery = {
-      categoryId: this.categoryId() ? Number(this.categoryId()) : undefined,
-      sortBy: filters.sortBy,
-      sortDirection: filters.sortDirection,
-    };
-
-    this.presentService.getAllPresents(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.presentService.getAllPresents({ onlyActive: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (result.success) {
           this.presents.set(result.data ?? []);
@@ -154,7 +147,6 @@ export class Catalog {
               this.quantityForms.set(present.id, this.createQuantityForm(present.id));
             }
           }
-          this.loadedSearch.set(this.search().trim());
           this.errorMessage.set('');
         } else {
           this.errorMessage.set(this.presents().length ? 'catalog.refreshFailed' : 'catalog.loadFailed');
@@ -168,51 +160,62 @@ export class Catalog {
     });
   }
 
-  applyFilters(): void {
-    if (this.searchInput) {
-      this.search.set(this.searchInput.searchControl.value);
+  onSearchInput(event: Event): void {
+    this.searchTerm.set((event.target as HTMLInputElement).value);
+  }
+
+  setCategory(categoryId: number | null): void {
+    this.categoryId.set(categoryId === null ? '' : String(categoryId));
+  }
+
+  setSort(sortBy: 'name' | 'price'): void {
+    if (this.sortBy() === sortBy) {
+      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.sortBy.set(sortBy);
+      this.sortDirection.set('asc');
     }
-    this.loadPresents();
   }
 
   clearFilters(): void {
-    this.search.set('');
+    this.searchTerm.set('');
     this.categoryId.set('');
-    this.filterForm.reset({ sortBy: 'name', sortDirection: 'asc' });
-    this.loadPresents();
+    this.sortBy.set('name');
+    this.sortDirection.set('asc');
   }
 
   clearSearch(): void {
-    this.search.set('');
-    this.loadPresents();
+    this.searchTerm.set('');
   }
 
   retryCategories(): void {
     this.loadCategories();
   }
 
-  readonly hasContentFilters = computed(() => Boolean(this.search().trim() || this.categoryId()));
-
   readonly filteredPresents = computed(() => {
-    const query = this.loadedSearch().toLocaleLowerCase();
-    if (!query) {
-      return this.presents();
-    }
-
-    return this.presents().filter((present) => {
-      const categoryName = present.categoryName ?? '';
-      return [present.name, present.description, categoryName]
-        .some((value) => value.toLocaleLowerCase().includes(query));
+    const items = [...this.state.filteredItems()];
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+    return items.sort((left, right) => {
+      const comparison = this.sortBy() === 'price'
+        ? left.price - right.price
+        : left.name.localeCompare(right.name);
+      return comparison * direction;
     });
   });
+  readonly hasContentFilters = computed(() => Boolean(this.searchTerm().trim() || this.categoryId()));
+  readonly hasAnyFilters = computed(() =>
+    Boolean(this.searchTerm().trim() ||
+      this.categoryId() ||
+      this.sortBy() !== 'name' ||
+      this.sortDirection() !== 'asc')
+  );
 
   readonly catalogQueryParams = computed<Params>(() => {
-    const filters = this.filterForm.getRawValue();
     return {
-      search: this.search().trim() || null,
+      search: this.searchTerm().trim() || null,
       categoryId: this.categoryId() || null,
-      sortBy: filters.sortBy,
-      sortDirection: filters.sortDirection,
+      sortBy: this.sortBy(),
+      sortDirection: this.sortDirection(),
     };
   });
 
@@ -324,6 +327,14 @@ export class Catalog {
       Number.isInteger(quantity) &&
       quantity >= CARD_QUANTITY_MIN &&
       quantity <= this.maximumQuantity;
+  }
+
+  private restoreQueryState(query: { get: (name: string) => string | null }): void {
+    this.searchTerm.set(query.get('search') ?? '');
+    const categoryId = query.get('categoryId') ?? query.get('category') ?? '';
+    this.categoryId.set(Number.isInteger(Number(categoryId)) && Number(categoryId) > 0 ? categoryId : '');
+    this.sortBy.set(query.get('sortBy') === 'price' ? 'price' : 'name');
+    this.sortDirection.set(query.get('sortDirection') === 'desc' ? 'desc' : 'asc');
   }
 
   private loadCategories(): void {
