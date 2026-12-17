@@ -1,0 +1,37 @@
+<section class="countdown"
+  role="timer"
+  [attr.aria-label]="hasArrived()
+    ? ((isToday() ? 'lotteryCountdown.today' : 'lotteryCountdown.past') | translate)
+    : ('lotteryCountdown.remainingLabel' | translate: ariaRemaining())">
+  <div class="countdown-heading">
+    <svg class="hourglass-icon" [class.hourglass-animated]="!hasArrived()"
+      viewBox="0 0 40 48" aria-hidden="true" focusable="false">
+      <path class="hourglass-sand hourglass-sand-top"
+        d="M12 9h16c-.5 6-3 10-8 13-5-3-7.5-7-8-13Z" />
+      <path class="hourglass-sand hourglass-sand-bottom"
+        d="M20 26c4 3 8 7 8 13H12c0-6 4-10 8-13Z" />
+      <path class="hourglass-stream" d="M20 22v6" />
+      <path class="hourglass-frame"
+        d="M7 5h26M8 7c0 8 4 12 12 17-8 5-12 9-12 17M32 7c0 8-4 12-12 17 8 5 12 9 12 17M7 43h26" />
+    </svg>
+    @if (!hasArrived()) {
+      <h2 class="countdown-title">{{ 'lotteryCountdown.title' | translate }}</h2>
+    } @else {
+      <p class="countdown-state">
+        {{ (isToday() ? 'lotteryCountdown.today' : 'lotteryCountdown.past') | translate }}
+      </p>
+    }
+  </div>
+  @if (!hasArrived()) {
+    <div class="countdown-grid" dir="ltr" aria-hidden="true">
+      @for (unit of units(); track unit.key) {
+        <div class="countdown-card">
+          @for (value of [unit.value]; track value) {
+            <span class="countdown-number" dir="ltr">{{ pad(value) }}</span>
+          }
+          <span class="countdown-label">{{ ('lotteryCountdown.' + unit.key) | translate }}</span>
+        </div>
+      }
+    </div>
+  }
+</section>

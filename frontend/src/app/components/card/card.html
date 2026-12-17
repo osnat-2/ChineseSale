@@ -6,27 +6,27 @@
     <p>{{ 'card.intro' | translate }}</p>
   </header>
 
-  @if (loading && !cardGroups.length) {
+  @if (loading() && !cardGroups().length) {
     <p class="purchase-state" role="status">{{ 'card.loading' | translate }}</p>
   }
-  @if (loading && cardGroups.length) {
+  @if (loading() && cardGroups().length) {
     <p class="purchase-state purchase-refresh" role="status" aria-live="polite">
       {{ 'card.refreshing' | translate }}
     </p>
   }
-  @if (errorMessage) {
+  @if (errorMessage()) {
     <div class="purchase-message purchase-error" role="alert">
-      <span>{{ errorMessage | translate }}</span>
-      <button type="button" class="secondary-action" (click)="loadCards()" [disabled]="loading || submitting" pButton>
+      <span>{{ errorMessage() | translate }}</span>
+      <button type="button" class="secondary-action" (click)="loadCards()" [disabled]="loading() || submitting()" pButton>
         {{ 'card.retry' | translate }}
       </button>
     </div>
   }
-  @if (successMessage) {
-    <p class="purchase-message purchase-success" role="status">{{ successMessage | translate }}</p>
+  @if (successMessage()) {
+    <p class="purchase-message purchase-success" role="status">{{ successMessage() | translate }}</p>
   }
 
-  @if (!loading && !errorMessage && cardGroups.length === 0) {
+  @if (!loading() && !errorMessage() && cardGroups().length === 0) {
     <section class="purchase-empty info-card">
       <h2>{{ 'card.emptyTitle' | translate }}</h2>
       <p>{{ 'card.empty' | translate }}</p>
@@ -34,14 +34,14 @@
     </section>
   }
 
-  @if (cardGroups.length) {
-    <section class="card-review info-card" [attr.aria-busy]="loading || submitting">
+  @if (cardGroups().length) {
+    <section class="card-review info-card" [attr.aria-busy]="loading() || submitting()">
       <div class="card-review-heading">
         <h2>{{ 'card.selection' | translate }}</h2>
-        <span>{{ 'card.selectedCount' | translate:{count: totalCardCount} }}</span>
+        <span>{{ 'card.selectedCount' | translate:{count: totalCardCount()} }}</span>
       </div>
       <ul class="card-review-list">
-        @for (group of cardGroups; track group.presentId) {
+        @for (group of cardGroups(); track group.presentId) {
           <li>
             <div class="card-present">
               <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
@@ -55,7 +55,7 @@
               type="button"
               class="remove-card-action"
               (click)="removeCard(group)"
-              [disabled]="submitting || loading"
+              [disabled]="submitting() || loading()"
               [attr.aria-label]="'card.removeOneFor' | translate:{name: group.presentName || ('card.presentUnavailable' | translate)}" pButton>
               {{ 'card.removeOne' | translate }}
             </button>

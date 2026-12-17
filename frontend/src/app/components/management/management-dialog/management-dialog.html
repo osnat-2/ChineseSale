@@ -1,18 +1,19 @@
 <p-dialog
-  [header]="titleKey | translate"
-  [visible]="true"
-  [role]="role"
+  [header]="titleKey() | translate"
+  [visible]="dialogVisible()"
+  (visibleChange)="onDialogVisibleChange($event)"
+  [role]="role()"
   [modal]="true"
   [draggable]="false"
   [resizable]="false"
   [dismissableMask]="false"
-  [closeOnEscape]="!busy"
-  [closeAriaLabel]="closeLabelKey | translate"
-  [closeButtonProps]="closeButtonProps"
+  [closeOnEscape]="false"
+  (keydown.escape)="onEscape()"
+  [closeAriaLabel]="closeLabelKey() | translate"
+  [closeButtonProps]="closeButtonProps()"
   [styleClass]="'management-modal'"
   [maskStyleClass]="'management-modal-backdrop'"
-  [pt]="dialogPassThrough"
-  (onHide)="requestDismiss()">
+  [pt]="dialogPassThrough()">
   <ng-template #closeicon>×</ng-template>
   <ng-content />
 </p-dialog>

@@ -1,3 +1,8 @@
+@use './app/components/management/_management-modal' as management-modal;
+@use './app/components/management/management-shared';
+
+@include management-modal.styles;
+
 :root {
   color-scheme: dark;
   --color-canvas: #0b0d10;
@@ -9,13 +14,33 @@
   --color-text-muted: #a7b0ba;
   --color-accent: #82b8b0;
   --color-accent-strong: #a0d0c7;
+  --color-on-accent: #0b1514;
+  --color-toast-surface: #262a3d;
   --color-highlight: #d2b783;
+  --color-highlight-08: color-mix(in srgb, var(--color-highlight) 8%, transparent);
+  --color-border-strong: #3b454c;
   --color-danger: #ff9b9f;
   --color-danger-surface: #321c21;
+  --color-danger-border: color-mix(in srgb, var(--color-danger) 30%, transparent);
+  --color-danger-border-strong: color-mix(in srgb, var(--color-danger) 32%, transparent);
   --color-success: #9bd2ad;
   --color-success-surface: #17291f;
+  --color-success-border: color-mix(in srgb, var(--color-success) 30%, transparent);
+  --color-success-border-strong: color-mix(in srgb, var(--color-success) 48%, transparent);
   --color-warning: #f0d18e;
   --color-warning-surface: #302818;
+  --color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --color-accent-12: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  --color-accent-18: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  --color-accent-20: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --color-accent-38: color-mix(in srgb, var(--color-accent) 38%, transparent);
+  --color-accent-40: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  --color-accent-45: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  --color-accent-55: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  --color-header-border: color-mix(in srgb, var(--color-text) 7%, transparent);
+  --color-header-surface: color-mix(in srgb, var(--color-canvas) 90%, transparent);
+  --color-modal-backdrop: color-mix(in srgb, #05080c 72%, transparent);
+  --color-management-backdrop: color-mix(in srgb, #05080c 76%, transparent);
   --shadow-card: 0 18px 48px rgb(0 0 0 / 26%);
   --shadow-float: 0 10px 28px rgb(0 0 0 / 20%);
   --radius-sm: 0.625rem;
@@ -42,7 +67,7 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(ellipse at 50% -28rem, rgb(130 184 176 / 11%), transparent 60%),
+    radial-gradient(ellipse at 50% -28rem, var(--color-accent-10), transparent 60%),
     var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -111,7 +136,7 @@ img {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-float);
   color: var(--color-text);
-  background: #262a3d;
+  background: var(--color-toast-surface);
   font-family: var(--font-sans);
 }
 
@@ -130,7 +155,19 @@ img {
   font-family: var(--font-sans);
 }
 
-.app-content :where(.purchase-page, .management-page, .admin-dashboard, .catalog-page, .detail-page, .winner-page) {
+.app-content :where(
+  .about-page,
+  .admin-dashboard,
+  .auth-container,
+  .catalog-page,
+  .detail-page,
+  .home-page,
+  .management-page,
+  .not-found-page,
+  .purchase-page,
+  .winner-page,
+  .winners-page
+) {
   width: min(100% - 2rem, var(--content-width));
   margin-inline: auto;
   color: var(--color-text);
@@ -172,7 +209,7 @@ img {
 .app-content button {
   padding: 0.65rem 1rem;
   background: var(--color-accent);
-  color: #0b1514;
+  color: var(--color-on-accent);
   cursor: pointer;
   font-weight: 700;
   transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
@@ -220,14 +257,14 @@ img {
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-sm);
   background: var(--color-accent);
-  color: #0b1514;
+  color: var(--color-on-accent);
   font-weight: 700;
   text-decoration: none;
 }
 
 .app-content .primary-link:hover {
   background: var(--color-accent-strong);
-  color: #0b1514;
+  color: var(--color-on-accent);
 }
 
 .app-content .primary-link:focus-visible {
@@ -392,94 +429,10 @@ img {
   padding: 1.25rem;
 }
 
-.app-content .auth-container {
-  min-height: 0;
-  flex: 1;
-  background: transparent;
-}
-
 .app-content > router-outlet + * {
   display: flex;
   flex: 1;
   flex-direction: column;
-}
-
-.app-content .auth-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(155deg, var(--color-surface-raised), var(--color-surface));
-  box-shadow: var(--shadow-card);
-}
-
-.app-content .auth-title,
-.app-content .form-label {
-  color: var(--color-text);
-}
-
-.app-content .form-input {
-  border-color: var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-canvas);
-  color: var(--color-text);
-}
-
-.app-content .form-input::placeholder {
-  color: var(--color-text-muted);
-  opacity: 0.8;
-}
-
-.app-content .form-input:focus {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px rgb(130 184 176 / 18%);
-}
-
-.app-content .form-input:disabled {
-  background: var(--color-surface-hover);
-  color: var(--color-text-muted);
-}
-
-.app-content .error-message {
-  color: var(--color-danger);
-}
-
-.app-content .alert.alert-error {
-  border-color: rgb(255 155 159 / 30%);
-  background: var(--color-danger-surface);
-  color: var(--color-danger);
-}
-
-.app-content .alert.alert-success {
-  border-color: rgb(155 210 173 / 30%);
-  background: var(--color-success-surface);
-  color: var(--color-success);
-}
-
-.app-content .btn.btn-primary {
-  background: var(--color-accent);
-  color: #0b1514;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
-}
-
-.app-content .btn.btn-primary:hover:not(:disabled) {
-  transform: none;
-  background: var(--color-accent-strong);
-  box-shadow: var(--shadow-float);
-}
-
-.app-content .btn.btn-primary:active:not(:disabled) {
-  transform: none;
-}
-
-.app-content .footer-text {
-  color: var(--color-text-muted);
-}
-
-.app-content .auth-link {
-  color: var(--color-accent-strong);
-}
-
-.app-content .auth-link:hover {
-  color: var(--color-text);
 }
 
 .empty-state,
@@ -493,19 +446,31 @@ img {
 
 .state-error,
 .state-message.error {
-  border-color: rgb(255 155 159 / 32%);
+  border-color: var(--color-danger-border-strong);
   background: var(--color-danger-surface);
   color: var(--color-danger);
 }
 
 .state-message.success {
-  border-color: rgb(155 210 173 / 30%);
+  border-color: var(--color-success-border);
   background: var(--color-success-surface);
   color: var(--color-success);
 }
 
 @media (max-width: 640px) {
-  .app-content :where(.purchase-page, .management-page, .admin-dashboard, .catalog-page, .detail-page, .winner-page) {
+  .app-content :where(
+    .about-page,
+    .admin-dashboard,
+    .auth-container,
+    .catalog-page,
+    .detail-page,
+    .home-page,
+    .management-page,
+    .not-found-page,
+    .purchase-page,
+    .winner-page,
+    .winners-page
+  ) {
     width: min(100% - 1rem, var(--content-width));
   }
 
@@ -543,7 +508,7 @@ img {
 
 .p-dialog-mask.catalog-modal-backdrop {
   padding: 1rem;
-  background: rgb(5 8 12 / 72%);
+  background: var(--color-modal-backdrop);
   backdrop-filter: blur(5px);
 }
 
@@ -556,7 +521,7 @@ img {
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 45%);
+  box-shadow: var(--shadow-card);
 }
 
 .catalog-add-dialog .p-dialog-header {

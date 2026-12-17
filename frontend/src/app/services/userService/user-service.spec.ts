@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { UserService } from '../userService/user-service';
+import { environment } from '../../../environments/environment';
 
 describe('UserService', () => {
   let service: UserService;
@@ -27,7 +28,7 @@ describe('UserService', () => {
 
     service.login(credentials).subscribe();
 
-    const request = http.expectOne('https://localhost:7142/api/auth/login');
+    const request = http.expectOne(`${environment.apiUrl}auth/login`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(credentials);
     expect(request.request.params.keys()).toEqual([]);

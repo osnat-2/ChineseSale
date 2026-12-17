@@ -1,0 +1,249 @@
+:host {
+  display: block;
+  inline-size: 100%;
+  margin-block-end: 1.25rem;
+}
+
+.countdown {
+  display: flex;
+  min-block-size: 4.25rem;
+  inline-size: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(0.4rem, 1.5vw, 0.8rem);
+  padding: 0.5rem clamp(0.6rem, 2vw, 1.1rem);
+  border: 1px solid var(--color-accent-38);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 90%, var(--color-accent) 10%);
+  box-shadow: 0 0 0.85rem var(--color-accent-10);
+  text-align: start;
+}
+
+.countdown-heading {
+  display: flex;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.hourglass-icon {
+  inline-size: 1.9rem;
+  block-size: 2.3rem;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.hourglass-frame {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.hourglass-sand {
+  fill: var(--color-accent);
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.hourglass-stream {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-dasharray: 1.5 1.5;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.hourglass-animated {
+  animation: hourglass-turn 5s ease-in-out infinite;
+}
+
+.hourglass-animated .hourglass-sand-top {
+  animation: hourglass-drain 5s ease-in-out infinite;
+}
+
+.hourglass-animated .hourglass-sand-bottom {
+  animation: hourglass-fill 5s ease-in-out infinite;
+}
+
+.hourglass-animated .hourglass-stream {
+  animation: hourglass-stream 5s linear infinite;
+}
+
+.countdown-title,
+.countdown-state {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--color-accent-strong);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.countdown-title {
+  font-size: clamp(0.8rem, 1.5vw, 1rem);
+}
+
+.countdown-state {
+  font-size: clamp(0.8rem, 1.8vw, 1rem);
+}
+
+.countdown-grid {
+  display: grid;
+  min-inline-size: 0;
+  flex: 0 1 min(58%, 24rem);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.25rem, 0.8vw, 0.45rem);
+}
+
+.countdown-card {
+  display: grid;
+  min-inline-size: 0;
+  min-block-size: 3.1rem;
+  align-content: center;
+  justify-items: center;
+  gap: 0.08rem;
+  padding: 0.22rem clamp(0.2rem, 0.8vw, 0.4rem);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-surface-raised) 90%, var(--color-accent) 10%);
+  box-shadow: inset 0 1px 0 var(--color-accent-10), 0 0.25rem 0.65rem var(--color-header-surface);
+}
+
+.countdown-number {
+  color: var(--color-text);
+  font-size: clamp(1.2rem, 2.1vw, 1.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  line-height: 1.05;
+  animation: number-change 220ms ease-out both;
+}
+
+.countdown-label {
+  color: var(--color-text-muted);
+  font-size: clamp(0.58rem, 0.8vw, 0.7rem);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+@keyframes number-change {
+  from {
+    opacity: 0.55;
+    transform: translateY(0.12rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* החול מתרוקן באיטיות, ואז שעון החול מתהפך ומתחיל מחזור חדש. */
+@keyframes hourglass-drain {
+  0%,
+  8% {
+    transform: scaleY(1);
+  }
+
+  58%,
+  68%,
+  100% {
+    transform: scaleY(0.03);
+  }
+}
+
+@keyframes hourglass-fill {
+  0%,
+  8% {
+    transform: scaleY(0.08);
+  }
+
+  58%,
+  68%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes hourglass-stream {
+  0%,
+  8% {
+    opacity: 0;
+    stroke-dashoffset: 5;
+  }
+
+  12%,
+  58% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  68%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -5;
+  }
+}
+
+@keyframes hourglass-turn {
+  0%,
+  68% {
+    transform: rotate(0);
+  }
+
+  84%,
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+@media (max-width: 480px) {
+  .countdown {
+    gap: 0.35rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .countdown-heading {
+    gap: 0.4rem;
+  }
+
+  .hourglass-icon {
+    inline-size: 1.75rem;
+    block-size: 2.1rem;
+  }
+
+  .countdown-title,
+  .countdown-state {
+    font-size: 0.78rem;
+  }
+
+  .countdown-grid {
+    flex-basis: 58%;
+    gap: 0.2rem;
+  }
+
+  .countdown-card {
+    min-block-size: 2.9rem;
+    padding-inline: 0.15rem;
+  }
+
+  .countdown-number {
+    font-size: clamp(1.05rem, 5vw, 1.35rem);
+  }
+
+  .countdown-label {
+    font-size: 0.55rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown-number,
+  .hourglass-animated,
+  .hourglass-animated .hourglass-sand,
+  .hourglass-animated .hourglass-stream {
+    animation: none;
+  }
+}

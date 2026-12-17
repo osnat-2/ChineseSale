@@ -1,21 +1,21 @@
 <main class="detail-page">
   <a routerLink="/catalog" [queryParams]="backQueryParams" class="back-link">{{ 'detail.back' | translate }}</a>
-  @if (openLotteryLoading) {
+  @if (openLotteryLoading()) {
     <p class="state" role="status">{{ 'lottery.openStatusChecking' | translate }}</p>
   }
-  @if (openLotteryError) {
+  @if (openLotteryError()) {
     <p class="state state-error" role="alert">{{ 'lottery.openStatusFailed' | translate }}</p>
   }
-  @if (!openLotteryLoading && !openLotteryError && !openLottery?.isOpen) {
+  @if (!openLotteryLoading() && !openLotteryError() && !openLottery()?.isOpen) {
     <p class="state" role="status">{{ 'lottery.noOpenPurchases' | translate }}</p>
   }
-  @if (loading) {
+  @if (loading()) {
     <p class="state" role="status">{{ 'detail.loading' | translate }}</p>
   }
-  @if (!loading && errorMessage) {
+  @if (!loading() && errorMessage()) {
     <div class="state state-error" role="alert">
-      <p>{{ errorMessage | translate }}</p>
-      @if (errorMessage === 'detail.loadFailed') {
+      <p>{{ errorMessage() | translate }}</p>
+      @if (errorMessage() === 'detail.loadFailed') {
         <button type="button" (click)="retryLoad()" pButton>
           {{ 'detail.retry' | translate }}
         </button>
@@ -23,9 +23,9 @@
     </div>
   }
 
-  @if (!loading && present) {
+  @if (!loading() && present(); as present) {
     <article class="detail-layout">
-      <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name" (error)="imageFallback($event)" />
+      <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name" appImageFallback />
       <div>
       <!-- <p class="eyebrow">{{ 'detail.featured' | translate }}</p> -->
       <h1><bdi>{{ present.name }}</bdi></h1>
@@ -37,43 +37,44 @@
       <p class="price">{{ present.price | localizedCurrency }}</p>
       <p class="availability"><bdi>{{ present.quantity | localizedNumber }}</bdi> {{ 'detail.winnerCount' | translate }}</p>
         @if (isAuthenticated()) {
-          <div class="detail-purchase">
+        <form
+          class="detail-purchase"
+          [formGroup]="quantityForm"
+          (ngSubmit)="addPresentToBasket()">
             <div class="quantity-control">
               <div class="number-stepper">
             <button
               type="button"
-              [disabled]="!isQuantityValid || quantity === null || quantity <= 1"
+            [disabled]="!isQuantityValid() || quantityAtMinimum()"
               [attr.aria-label]="'detail.decreaseQuantityFor' | translate:{name: present.name}"
               (click)="adjustQuantity(-1)" pButton>-</button>
             <input
               id="detail-quantity"
               type="number"
-              name="quantity"
-              min="1"
-              [max]="maximumQuantity"
-              step="1"
-              [(ngModel)]="quantity"
-              required
+            formControlName="quantity"
+            [attr.aria-invalid]="quantityForm.controls.quantity.invalid && (quantityForm.controls.quantity.touched || quantityForm.controls.quantity.dirty)"
+            [attr.aria-describedby]="quantityForm.controls.quantity.invalid && (quantityForm.controls.quantity.touched || quantityForm.controls.quantity.dirty) ? 'detail-quantity-error' : null"
               [attr.aria-label]="'detail.quantityFor' | translate:{name: present.name}" pInputText />
             <button
               type="button"
-              [disabled]="!isQuantityValid || quantity === null || quantity >= maximumQuantity"
+            [disabled]="!isQuantityValid() || quantityAtMaximum()"
               [attr.aria-label]="'detail.increaseQuantityFor' | translate:{name: present.name}"
               (click)="adjustQuantity(1)">+</button>
               </div>
             </div>
-            @if (!isQuantityValid) {
-              <p class="quantity-error">{{ 'card.invalidQuantity' | translate }}</p>
-            }
+          <app-form-field-error
+            id="detail-quantity-error"
+            [control]="quantityForm.controls.quantity"
+            [messages]="quantityErrorMessages" />
             <button
-              type="button"
-              [disabled]="submitting || !isQuantityValid || !canPurchase"
-              [attr.aria-busy]="submitting"
+            type="submit"
+              [disabled]="submitting() || !isQuantityValid() || !canPurchase()"
+              [attr.aria-busy]="submitting()"
               [attr.aria-label]="'detail.addToBasketFor' | translate:{name: present.name}"
-              (click)="addPresentToBasket()" pButton>
-              {{ submitting ? ('detail.addingToBasket' | translate) : ('detail.addToBasket' | translate) }}
+            pButton>
+              {{ submitting() ? ('detail.addingToBasket' | translate) : ('detail.addToBasket' | translate) }}
             </button>
-          </div>
+        </form>
         }
         @if (!isAuthenticated()) {
           <a
@@ -83,11 +84,11 @@
             {{ 'detail.signInToAdd' | translate }}
           </a>
         }
-        @if (addSuccessMessage) {
-          <p role="status">{{ addSuccessMessage | translate }}</p>
+        @if (addSuccessMessage()) {
+          <p role="status">{{ addSuccessMessage() | translate }}</p>
         }
-        @if (addErrorMessage) {
-          <p role="alert">{{ addErrorMessage | translate }}</p>
+        @if (addErrorMessage()) {
+          <p role="alert">{{ addErrorMessage() | translate }}</p>
         }
       </div>
     </article>

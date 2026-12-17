@@ -93,6 +93,16 @@ describe('PersonalArea', () => {
     expect(component).toBeTruthy();
   });
 
+  it('does not save a profile with a whitespace-only name', () => {
+    fixture.detectChanges();
+    component.profileForm.controls.name.setValue('   ');
+
+    component.saveProfile();
+
+    expect(component.profileForm.controls.name.errors?.['notBlank']).toBeTrue();
+    expect(userService.updateMyProfile).not.toHaveBeenCalled();
+  });
+
   it('shows paid and unpaid cards grouped by present without identifiers', () => {
     const laptop = {
       id: 4,
@@ -224,7 +234,7 @@ describe('PersonalArea', () => {
     component.loadOpenLottery();
     fixture.detectChanges();
 
-    expect(component.canPurchase).toBeFalse();
+    expect(component.canPurchase()).toBeFalse();
     expect((fixture.nativeElement.querySelector(
       '.personal-card-quantity button:last-child'
     ) as HTMLButtonElement).disabled).toBeTrue();
@@ -288,7 +298,7 @@ describe('PersonalArea', () => {
       '.personal-card-quantity button'
     ) as NodeListOf<HTMLButtonElement>;
 
-    expect(component.cardMutationInProgress).toBeTrue();
+    expect(component.cardMutationInProgress()).toBeTrue();
     expect(Array.from(buttons).every((button) => button.disabled)).toBeTrue();
     expect(fixture.nativeElement.querySelector('.personal-card-quantity')?.getAttribute('aria-busy'))
       .toBe('true');
@@ -297,7 +307,7 @@ describe('PersonalArea', () => {
     pendingResponse.complete();
     fixture.detectChanges();
 
-    expect(component.cardMutationInProgress).toBeFalse();
+    expect(component.cardMutationInProgress()).toBeFalse();
   });
 
   it('shows mutation errors and refreshes card state to reconcile the UI', () => {
@@ -431,11 +441,6 @@ describe('PersonalArea', () => {
     emailInput.dispatchEvent(new Event('input'));
     phoneInput.value = '123456789';
     phoneInput.dispatchEvent(new Event('input'));
-    component.profileDraft = {
-      name: 'Ada Lovelace',
-      email: 'ada.lovelace@example.com',
-      phone: '123456789',
-    };
     fixture.detectChanges();
     (fixture.nativeElement.querySelector('form') as HTMLFormElement)
       .dispatchEvent(new Event('submit'));
@@ -446,8 +451,56 @@ describe('PersonalArea', () => {
       email: 'ada.lovelace@example.com',
       phone: '123456789'
     });
-    expect(component.profile.name).toBe('Ada Lovelace');
+    expect(component.profile().name).toBe('Ada Lovelace');
     expect(fixture.nativeElement.textContent).toContain('Your profile was updated.');
+  });
+
+  it('keeps invalid profile submission enabled, shows all errors, and focuses the first invalid field', () => {
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button.edit-profile').click();
+    component.profileForm.setValue({ name: '', email: '', phone: '' });
+    fixture.detectChanges();
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '.profile-edit-form button[type="submit"]',
+    ) as HTMLButtonElement;
+    const nameInput = fixture.nativeElement.querySelector('#profile-name') as HTMLInputElement;
+    spyOn(nameInput, 'focus').and.callThrough();
+
+    expect(submitButton.disabled).toBeFalse();
+    submitButton.click();
+    fixture.detectChanges();
+
+    expect(nameInput.focus).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelectorAll('.profile-edit-form .field-error').length).toBe(3);
+    expect(userService.updateMyProfile).not.toHaveBeenCalled();
+
+    component.profileSaving.set(true);
+    fixture.detectChanges();
+    expect(submitButton.disabled).toBeTrue();
+  });
+
+  it('shows translated profile validation after a field is touched or dirty', () => {
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button.edit-profile').click();
+    component.profileForm.controls.phone.setValue('123');
+    component.profileForm.controls.phone.markAsUntouched();
+    component.profileForm.controls.phone.markAsPristine();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Use 9–20 characters containing digits or hyphens, including at least one digit.'
+    );
+
+    const form = fixture.nativeElement.querySelector('form.profile-edit-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.profileForm.controls.phone.touched).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Use 9–20 characters containing digits or hyphens, including at least one digit.'
+    );
+    expect(userService.updateMyProfile).not.toHaveBeenCalled();
   });
 
   it('shows the server error and keeps profile editing open when saving fails', () => {

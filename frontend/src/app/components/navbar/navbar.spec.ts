@@ -41,10 +41,14 @@ describe('Navbar', () => {
     }));
     fixture.detectChanges();
 
-    const links = fixture.nativeElement.querySelectorAll('.nav-links a[routerLink]');
     expect(fixture.nativeElement.querySelector('.nav-links a[routerLink="/personal-area"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.nav-links a[routerLink="/card"]')).toBeNull();
-    expect(links.length).toBe(3);
+    const root = fixture.nativeElement as HTMLElement;
+    const routes = Array.from(
+      root.querySelectorAll<HTMLAnchorElement>('.nav-links a[routerLink]'),
+      (link) => link.getAttribute('routerLink'),
+    );
+    expect(routes).toEqual(['/about', '/winners', '/home', '/catalog', '/personal-area']);
   });
 
   it('shows a localized Personal Area hover title and accessible description', () => {

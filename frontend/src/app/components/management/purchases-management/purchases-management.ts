@@ -1,5 +1,12 @@
-import { Component, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TagModule } from 'primeng/tag';
@@ -19,6 +26,15 @@ import { PresentService } from '../../../services/presentService/present-service
 import { UserManagementService } from '../../../services/userManagementService/user-management-service';
 import { LotteryService } from '../../../services/lotteryService/lottery-service';
 import { Search } from '../../search/search';
+import { FormFieldError } from '../../form-field-error/form-field-error';
+import {
+  CARD_QUANTITY_MAX,
+  CARD_QUANTITY_MIN,
+  INT32_MAX,
+  POSITIVE_ID_MIN,
+  integerValidator,
+} from '../../../validation/validators';
+import { createManagementState } from '../shared/management-state';
 
 interface PurchaseSummary {
   buyerId: number;
@@ -28,16 +44,20 @@ interface PurchaseSummary {
   statusKey: string;
 }
 
-interface PurchaseForm {
+interface PurchaseFormValues {
   userId: number | null;
   presentId: number | null;
-  quantity: number;
+  quantity: number | null;
+}
+
+type PurchaseFormControls = {
+  [Key in keyof PurchaseFormValues]: FormControl<PurchaseFormValues[Key]>;
 }
 
 @Component({
   selector: 'app-purchases-management',
   imports: [
-    FormsModule,
+    ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
     LocalizedCurrencyPipe,
@@ -47,50 +67,95 @@ interface PurchaseForm {
     TableModule,
     TagModule,
     Search,
+    FormFieldError,
   ],
   templateUrl: './purchases-management.html',
   styleUrl: './purchases-management.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PurchasesManagement implements OnInit {
-  cards: AdminCard[] = [];
-  users: managedUserModel[] = [];
-  presents: presentModel[] = [];
-  searchTerm = '';
-  loading = false;
-  loadingOptions = false;
-  saving = false;
-  formOpen = false;
-  deleteConfirmationId: number | null = null;
-  savingCardId: number | null = null;
-  loadError = '';
-  optionsError = '';
-  actionError = '';
-  actionSuccess = '';
-  openLottery: OpenLotteryModel | null = null;
-  openLotteryLoading = true;
-  openLotteryError = false;
-  formValue: PurchaseForm = this.emptyForm();
+  private readonly cardService = inject(CardService);
+  private readonly userService = inject(UserManagementService);
+  private readonly presentService = inject(PresentService);
+  private readonly lotteryService = inject(LotteryService);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly state = createManagementState<AdminCard>({
+    matchesSearch: (card, query) =>
+      [card.buyerName, card.presentName, String(card.buyerId), String(card.presentId)]
+        .some((value) => value.toLocaleLowerCase().includes(query)),
+  });
 
-  constructor(
-    private readonly cardService: CardService,
-    private readonly userService: UserManagementService,
-    private readonly presentService: PresentService,
-    private readonly lotteryService: LotteryService
-  ) {}
+  readonly cards = this.state.items;
+  readonly searchTerm = this.state.searchTerm;
+  readonly filteredCards = this.state.filteredItems;
+  readonly loading = this.state.loading;
+  readonly saving = this.state.saving;
+  readonly formOpen = this.state.formOpen;
+  readonly deleteConfirmationId = this.state.deleteConfirmationId;
+  readonly loadError = this.state.loadError;
+  readonly actionError = this.state.actionError;
+  readonly actionSuccess = this.state.actionSuccess;
+  readonly users = signal<managedUserModel[]>([]);
+  readonly presents = signal<presentModel[]>([]);
+  readonly loadingOptions = signal(false);
+  readonly optionsError = signal('');
+  readonly savingCardId = signal<number | null>(null);
+  readonly openLottery = signal<OpenLotteryModel | null>(null);
+  readonly openLotteryLoading = signal(true);
+  readonly openLotteryError = signal(false);
+  readonly canPurchase = computed(() => !this.openLotteryLoading() && this.openLottery()?.isOpen === true);
 
-  get filteredCards(): AdminCard[] {
-    const query = this.searchTerm.trim().toLocaleLowerCase();
-    return query
-      ? this.cards.filter((card) =>
-        [card.buyerName, card.presentName, String(card.buyerId), String(card.presentId)]
-          .some((value) => value.toLocaleLowerCase().includes(query))
-      )
-      : this.cards;
-  }
+  readonly purchaseForm: FormGroup<PurchaseFormControls> = this.formBuilder.group({
+    userId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
+    presentId: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(POSITIVE_ID_MIN),
+        Validators.max(INT32_MAX),
+        integerValidator,
+      ],
+    }),
+    quantity: new FormControl<number | null>(1, {
+      validators: [
+        Validators.required,
+        Validators.min(CARD_QUANTITY_MIN),
+        Validators.max(CARD_QUANTITY_MAX),
+        integerValidator,
+      ],
+    }),
+  });
+  readonly fieldErrorMessages = {
+    userId: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+    presentId: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+    quantity: {
+      required: 'validation.required',
+      min: 'validation.tooSmall',
+      max: 'validation.tooLarge',
+      integer: 'validation.integer',
+    },
+  };
 
-  get purchaseSummaries(): PurchaseSummary[] {
+  readonly purchaseSummaries = computed<PurchaseSummary[]>(() => {
     const groups = new Map<number, { buyerName: string; cards: AdminCard[]; total: number }>();
-    for (const card of this.filteredCards) {
+    for (const card of this.filteredCards()) {
       const summary = groups.get(card.buyerId) ?? {
         buyerName: card.buyerName,
         cards: [],
@@ -115,205 +180,192 @@ export class PurchasesManagement implements OnInit {
             : 'management.mixed',
       };
     }).sort((left, right) => left.buyerName.localeCompare(right.buyerName));
-  }
+  });
 
   ngOnInit(): void {
     this.loadCards();
     this.loadOpenLottery();
   }
 
-  get canPurchase(): boolean {
-    return !this.openLotteryLoading && this.openLottery?.isOpen === true;
-  }
-
   loadOpenLottery(): void {
-    this.openLotteryLoading = true;
-    this.openLotteryError = false;
-    this.lotteryService.getOpenLottery().subscribe({
+    this.openLotteryLoading.set(true);
+    this.openLotteryError.set(false);
+    this.lotteryService.getOpenLottery().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (status) => {
-        this.openLottery = status;
-        this.openLotteryLoading = false;
+        this.openLottery.set(status);
+        this.openLotteryLoading.set(false);
       },
       error: () => {
-        this.openLottery = null;
-        this.openLotteryError = true;
-        this.openLotteryLoading = false;
+        this.openLottery.set(null);
+        this.openLotteryError.set(true);
+        this.openLotteryLoading.set(false);
       },
     });
   }
 
   clearSearch(): void {
-    this.searchTerm = '';
+    this.searchTerm.set('');
   }
 
   loadCards(): void {
-    this.loading = true;
-    this.loadError = '';
-    this.cardService.getAllCardsForAdmin().subscribe({
+    this.loading.set(true);
+    this.loadError.set('');
+    this.cardService.getAllCardsForAdmin().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
-          this.loadError = this.cards.length ? 'management.refreshFailed' : 'management.loadFailed';
+          this.loadError.set(this.cards().length ? 'management.refreshFailed' : 'management.loadFailed');
         } else {
-          this.cards = response.data ?? [];
+          this.cards.set(response.data ?? []);
         }
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.loadError = this.cards.length ? 'management.refreshFailed' : 'management.loadFailed';
-        this.loading = false;
+        this.loadError.set(this.cards().length ? 'management.refreshFailed' : 'management.loadFailed');
+        this.loading.set(false);
       },
     });
   }
 
   openAddForm(): void {
     this.loadOpenLottery();
-    this.formValue = this.emptyForm();
-    this.formOpen = true;
-    this.optionsError = '';
-    this.resetActionMessages();
+    this.purchaseForm.reset(this.emptyForm());
+    this.state.beginForm(null);
+    this.optionsError.set('');
     this.loadFormOptions();
   }
 
   closeForm(): void {
-    if (this.saving) {
-      return;
-    }
-    this.formOpen = false;
+    this.state.closeForm();
   }
 
-  addPurchase(form: Pick<NgForm, 'invalid'>): void {
+  addPurchase(): void {
+    this.purchaseForm.markAllAsTouched();
+    const { userId, presentId, quantity } = this.purchaseForm.getRawValue();
     if (
-      form.invalid ||
-      this.saving ||
-      !this.canPurchase ||
-      this.formValue.userId === null ||
-      this.formValue.presentId === null
+      this.purchaseForm.invalid ||
+      this.saving() ||
+      !this.canPurchase() ||
+      userId === null ||
+      presentId === null ||
+      quantity === null
     ) {
       return;
     }
 
-    this.saving = true;
-    this.actionError = '';
-    this.actionSuccess = '';
+    this.saving.set(true);
+    this.actionError.set('');
+    this.actionSuccess.set('');
     this.cardService.addCardsForAdmin({
-      userId: this.formValue.userId,
-      presentId: this.formValue.presentId,
-      quantity: this.formValue.quantity,
-    }).subscribe({
+      userId,
+      presentId,
+      quantity,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
-          this.actionError = readApiResponseMessage(response)?.message ?? 'management.saveFailed';
-          this.saving = false;
+          this.actionError.set(readApiResponseMessage(response)?.message ?? 'management.saveFailed');
+          this.saving.set(false);
           return;
         }
 
-        this.actionSuccess = hasApiResponseMessage(response) ? '' : 'management.saveSuccess';
-        this.saving = false;
-        this.formOpen = false;
+        this.actionSuccess.set(hasApiResponseMessage(response) ? '' : 'management.saveSuccess');
+        this.saving.set(false);
+        this.state.closeForm();
         this.loadCards();
       },
       error: (error: unknown) => {
-        this.actionError = readHttpErrorMessage(error) ?? 'management.saveFailed';
-        this.saving = false;
+        this.actionError.set(readHttpErrorMessage(error) ?? 'management.saveFailed');
+        this.saving.set(false);
       },
     });
   }
 
   updatePayment(card: AdminCard): void {
-    if (this.savingCardId !== null || this.saving) {
+    if (this.savingCardId() !== null || this.saving()) {
       return;
     }
 
-    this.savingCardId = card.id;
-    this.resetActionMessages();
-    this.cardService.updateCardPaymentForAdmin(card.id, !card.isPaid).subscribe({
+    this.savingCardId.set(card.id);
+    this.state.clearMessages();
+    this.cardService.updateCardPaymentForAdmin(card.id, !card.isPaid).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
-          this.actionError = readApiResponseMessage(response)?.message ?? 'management.saveFailed';
-          this.savingCardId = null;
+          this.actionError.set(readApiResponseMessage(response)?.message ?? 'management.saveFailed');
+          this.savingCardId.set(null);
           return;
         }
 
-        this.actionSuccess = hasApiResponseMessage(response) ? '' : 'management.paymentUpdateSuccess';
-        this.savingCardId = null;
+        this.actionSuccess.set(hasApiResponseMessage(response) ? '' : 'management.paymentUpdateSuccess');
+        this.savingCardId.set(null);
         this.loadCards();
       },
       error: (error: unknown) => {
-        this.actionError = readHttpErrorMessage(error) ?? 'management.saveFailed';
-        this.savingCardId = null;
+        this.actionError.set(readHttpErrorMessage(error) ?? 'management.saveFailed');
+        this.savingCardId.set(null);
       },
     });
   }
 
   requestDelete(cardId: number): void {
-    this.resetActionMessages();
-    this.deleteConfirmationId = cardId;
+    this.state.requestDelete(cardId);
   }
 
   cancelDelete(): void {
-    if (!this.saving) {
-      this.deleteConfirmationId = null;
-    }
+    this.state.cancelDelete();
   }
 
   deleteCard(cardId: number): void {
-    if (this.saving || this.deleteConfirmationId !== cardId) {
+    if (this.saving() || this.deleteConfirmationId() !== cardId) {
       return;
     }
 
-    this.saving = true;
-    this.actionError = '';
-    this.cardService.deleteCardForAdmin(cardId).subscribe({
+    this.saving.set(true);
+    this.actionError.set('');
+    this.cardService.deleteCardForAdmin(cardId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!response.success) {
-          this.actionError = readApiResponseMessage(response)?.message ?? 'management.deleteFailed';
-          this.saving = false;
+          this.actionError.set(readApiResponseMessage(response)?.message ?? 'management.deleteFailed');
+          this.saving.set(false);
           return;
         }
 
-        this.actionSuccess = hasApiResponseMessage(response) ? '' : 'management.deleteSuccess';
-        this.deleteConfirmationId = null;
-        this.saving = false;
+        this.actionSuccess.set(hasApiResponseMessage(response) ? '' : 'management.deleteSuccess');
+        this.deleteConfirmationId.set(null);
+        this.saving.set(false);
         this.loadCards();
       },
       error: (error: unknown) => {
-        this.actionError = readHttpErrorMessage(error) ?? 'management.deleteFailed';
-        this.saving = false;
+        this.actionError.set(readHttpErrorMessage(error) ?? 'management.deleteFailed');
+        this.saving.set(false);
       },
     });
   }
 
   loadFormOptions(): void {
-    this.loadingOptions = true;
+    this.loadingOptions.set(true);
     forkJoin({
       users: this.userService.getAllUsers(),
       presents: this.presentService.getAllPresents({ onlyActive: true }),
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ users, presents }) => {
         if (!users.success || !presents.success) {
-          this.optionsError =
+          this.optionsError.set(
             readApiResponseMessage(!users.success ? users : presents)?.message ??
-            'management.loadFailed';
+            'management.loadFailed'
+          );
         } else {
-          this.users = (users.data ?? []).filter((user) => user.isActive);
-          this.presents = (presents.data ?? []).filter((present) => present.isActive);
+          this.users.set((users.data ?? []).filter((user) => user.isActive));
+          this.presents.set((presents.data ?? []).filter((present) => present.isActive));
         }
-        this.loadingOptions = false;
+        this.loadingOptions.set(false);
       },
       error: (error: unknown) => {
-        this.optionsError = readHttpErrorMessage(error) ?? 'management.loadFailed';
-        this.loadingOptions = false;
+        this.optionsError.set(readHttpErrorMessage(error) ?? 'management.loadFailed');
+        this.loadingOptions.set(false);
       },
     });
   }
 
-  private emptyForm(): PurchaseForm {
+  private emptyForm(): PurchaseFormValues {
     return { userId: null, presentId: null, quantity: 1 };
-  }
-
-  private resetActionMessages(): void {
-    this.actionError = '';
-    this.actionSuccess = '';
-    this.deleteConfirmationId = null;
   }
 }

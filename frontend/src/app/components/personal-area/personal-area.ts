@@ -1,5 +1,12 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -17,7 +24,19 @@ import { UserProfile, UserService } from '../../services/userService/user-servic
 import { PrimeUiModule } from '../../prime-ui.module';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
-import { PHONE_MAX_LENGTH, PHONE_MIN_LENGTH, PHONE_PATTERN } from '../../validation/validators';
+import {
+  EMAIL_MAX_LENGTH,
+  EMAIL_PATTERN,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PHONE_MAX_LENGTH,
+  PHONE_MIN_LENGTH,
+  PHONE_PATTERN,
+  notBlank,
+} from '../../validation/validators';
+import { focusFirstInvalidControl } from '../../validation/focus-first-invalid-control';
+import { FormFieldError } from '../form-field-error/form-field-error';
+import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
 
 interface PersonalCardSummary {
   presentId: number;
@@ -31,245 +50,305 @@ interface PersonalCardSummary {
   cards: cardModel[];
 }
 
+interface ProfileFormValues {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+type ProfileFormControls = {
+  [Key in keyof ProfileFormValues]: FormControl<ProfileFormValues[Key]>;
+};
+
 @Component({
   selector: 'app-personal-area',
-  imports: [FormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, PrimeUiModule, CardModule, TagModule],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, AppImageFallbackDirective, PrimeUiModule, CardModule, TagModule, FormFieldError],
   templateUrl: './personal-area.html',
   styleUrl: './personal-area.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PersonalArea implements OnInit {
-  readonly phoneMinLength = PHONE_MIN_LENGTH;
-  readonly phoneMaxLength = PHONE_MAX_LENGTH;
-  readonly phonePattern = PHONE_PATTERN;
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  readonly profileForm: FormGroup<ProfileFormControls> = this.formBuilder.group({
+    name: ['', [
+      Validators.required,
+      Validators.minLength(PERSON_NAME_MIN_LENGTH),
+      Validators.maxLength(PERSON_NAME_MAX_LENGTH),
+      notBlank,
+    ]],
+    email: ['', [
+      Validators.required,
+      Validators.email,
+      Validators.pattern(EMAIL_PATTERN),
+      Validators.maxLength(EMAIL_MAX_LENGTH),
+      notBlank,
+    ]],
+    phone: ['', [
+      Validators.required,
+      Validators.minLength(PHONE_MIN_LENGTH),
+      Validators.maxLength(PHONE_MAX_LENGTH),
+      Validators.pattern(PHONE_PATTERN),
+    ]],
+  });
+  readonly fieldErrorMessages = {
+    name: {
+      required: 'personal.invalidName',
+      minlength: 'personal.invalidName',
+      maxlength: 'personal.invalidName',
+      notBlank: 'validation.notBlank',
+    },
+    email: {
+      required: 'personal.invalidEmail',
+      email: 'personal.invalidEmail',
+      pattern: 'personal.invalidEmail',
+      maxlength: 'personal.invalidEmail',
+      notBlank: 'validation.notBlank',
+    },
+    phone: {
+      required: 'personal.invalidPhone',
+      minlength: 'personal.invalidPhone',
+      maxlength: 'personal.invalidPhone',
+      pattern: 'personal.invalidPhone',
+    },
+  };
 
-  profile: UserProfile = { name: '', email: '', phone: '' };
-  profileDraft: UserProfile = { ...this.profile };
-  profileLoading = true;
-  profileSaving = false;
-  profileEditing = false;
-  profileSubmitted = false;
-  profileLoadError = '';
-  profileActionError = '';
-  profileSuccessMessage = '';
-  paidCardSummaries: PersonalCardSummary[] = [];
-  unpaidCardSummaries: PersonalCardSummary[] = [];
-  cardMutationInProgress = false;
-  cardActionError = '';
-  openLottery: OpenLotteryModel | null = null;
-  openLotteryLoading = true;
-  openLotteryError = false;
-  donatedPresents: presentModel[] = [];
-  loadingDonatedPresents = false;
-  donatedPresentError = '';
-  loading = true;
-  errorMessage = '';
+  readonly profile = signal<UserProfile>({ name: '', email: '', phone: '' });
+  readonly profileLoading = signal(true);
+  readonly profileSaving = signal(false);
+  readonly profileEditing = signal(false);
+  readonly profileLoadError = signal('');
+  readonly profileActionError = signal('');
+  readonly profileSuccessMessage = signal('');
+  readonly paidCardSummaries = signal<PersonalCardSummary[]>([]);
+  readonly unpaidCardSummaries = signal<PersonalCardSummary[]>([]);
+  readonly cardMutationInProgress = signal(false);
+  readonly cardActionError = signal('');
+  readonly openLottery = signal<OpenLotteryModel | null>(null);
+  readonly openLotteryLoading = signal(true);
+  readonly openLotteryError = signal(false);
+  readonly donatedPresents = signal<presentModel[]>([]);
+  readonly loadingDonatedPresents = signal(false);
+  readonly donatedPresentError = signal('');
+  readonly loading = signal(true);
+  readonly errorMessage = signal('');
   private readonly authService = inject(AuthService);
   private readonly cardService = inject(CardService);
   private readonly lotteryService = inject(LotteryService);
   private readonly presentService = inject(PresentService);
   private readonly userService = inject(UserService);
+  private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
     this.loadProfile();
     this.loadCards();
     this.loadOpenLottery();
-    if (this.isDonor) {
+    if (this.isDonor()) {
       this.loadDonatedPresents();
     }
   }
 
-  get canPurchase(): boolean {
-    return !this.openLotteryLoading && this.openLottery?.isOpen === true;
-  }
+  readonly canPurchase = computed(() =>
+    !this.openLotteryLoading() && this.openLottery()?.isOpen === true
+  );
 
   loadOpenLottery(): void {
-    this.openLotteryLoading = true;
-    this.openLotteryError = false;
-    this.lotteryService.getOpenLottery().subscribe({
+    this.openLotteryLoading.set(true);
+    this.openLotteryError.set(false);
+    this.lotteryService.getOpenLottery().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (status) => {
-        this.openLottery = status;
-        this.openLotteryLoading = false;
+        this.openLottery.set(status);
+        this.openLotteryLoading.set(false);
       },
       error: () => {
-        this.openLottery = null;
-        this.openLotteryError = true;
-        this.openLotteryLoading = false;
+        this.openLottery.set(null);
+        this.openLotteryError.set(true);
+        this.openLotteryLoading.set(false);
       },
     });
   }
 
-  get isDonor(): boolean {
-    return this.authService.hasRole('Donor');
-  }
+  readonly isDonor = computed(() => this.authService.hasRole('Donor'));
 
-  get profileInitials(): string {
-    return this.profile.name
+  readonly profileInitials = computed(() => this.profile().name
       .trim()
       .split(/\s+/)
       .slice(0, 2)
       .map((part) => Array.from(part)[0] ?? '')
       .join('')
-      .toLocaleUpperCase();
-  }
+      .toLocaleUpperCase());
 
   loadCards(): void {
-    this.loading = true;
-    this.errorMessage = '';
+    this.loading.set(true);
+    this.errorMessage.set('');
     forkJoin({
       paid: this.cardService.getMyCards(true),
       unpaid: this.cardService.getMyCards(false),
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ paid, unpaid }) => {
         if (!paid.success || !unpaid.success) {
-          this.errorMessage = this.hasCardData ? 'personal.refreshFailed' : 'personal.loadFailed';
-          this.loading = false;
+          this.errorMessage.set(this.hasCardData() ? 'personal.refreshFailed' : 'personal.loadFailed');
+          this.loading.set(false);
           return;
         }
 
-        this.paidCardSummaries = this.summarizeCards(paid.data ?? []);
-        this.unpaidCardSummaries = this.summarizeCards(unpaid.data ?? []);
-        this.errorMessage = '';
-        this.loading = false;
+        this.paidCardSummaries.set(this.summarizeCards(paid.data ?? []));
+        this.unpaidCardSummaries.set(this.summarizeCards(unpaid.data ?? []));
+        this.errorMessage.set('');
+        this.loading.set(false);
       },
       error: () => {
-        this.errorMessage = this.hasCardData ? 'personal.refreshFailed' : 'personal.loadFailed';
-        this.loading = false;
+        this.errorMessage.set(this.hasCardData() ? 'personal.refreshFailed' : 'personal.loadFailed');
+        this.loading.set(false);
       }
     });
   }
 
   loadDonatedPresents(): void {
-    this.loadingDonatedPresents = true;
-    this.donatedPresentError = '';
-    this.presentService.getMyDonatedPresents().subscribe({
+    this.loadingDonatedPresents.set(true);
+    this.donatedPresentError.set('');
+    this.presentService.getMyDonatedPresents().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (!result.success || !Array.isArray(result.data)) {
-          this.donatedPresentError = this.donatedPresents.length
+          this.donatedPresentError.set(this.donatedPresents().length
             ? 'personal.donatedRefreshFailed'
-            : 'personal.donatedLoadFailed';
-          this.loadingDonatedPresents = false;
+            : 'personal.donatedLoadFailed');
+          this.loadingDonatedPresents.set(false);
           return;
         }
 
-        this.donatedPresents = result.data;
-        this.donatedPresentError = '';
-        this.loadingDonatedPresents = false;
+        this.donatedPresents.set(result.data);
+        this.donatedPresentError.set('');
+        this.loadingDonatedPresents.set(false);
       },
       error: () => {
-        this.donatedPresentError = this.donatedPresents.length
+        this.donatedPresentError.set(this.donatedPresents().length
           ? 'personal.donatedRefreshFailed'
-          : 'personal.donatedLoadFailed';
-        this.loadingDonatedPresents = false;
+          : 'personal.donatedLoadFailed');
+        this.loadingDonatedPresents.set(false);
       }
     });
   }
 
-  get hasCardData(): boolean {
-    return this.paidCardSummaries.length > 0 || this.unpaidCardSummaries.length > 0;
-  }
+  readonly hasCardData = computed(() =>
+    this.paidCardSummaries().length > 0 || this.unpaidCardSummaries().length > 0
+  );
 
   loadProfile(): void {
-    this.profileLoading = true;
-    this.profileLoadError = '';
-    this.userService.getMyProfile().subscribe({
+    this.profileLoading.set(true);
+    this.profileLoadError.set('');
+    this.userService.getMyProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         const profile = response.data?.[0];
         if (!response.success || !profile) {
-          this.profileLoadError = readApiResponseMessage(response)?.message ?? 'personal.profileLoadFailed';
-          this.profileLoading = false;
+          this.profileLoadError.set(readApiResponseMessage(response)?.message ?? 'personal.profileLoadFailed');
+          this.profileLoading.set(false);
           return;
         }
 
-        this.profile = profile;
-        this.profileDraft = { ...profile };
-        this.profileLoading = false;
+        this.profile.set(profile);
+        this.profileForm.setValue(profile);
+        this.profileLoading.set(false);
       },
       error: (error: unknown) => {
-        this.profileLoadError = readHttpErrorMessage(error) ?? 'personal.profileLoadFailed';
-        this.profileLoading = false;
+        this.profileLoadError.set(readHttpErrorMessage(error) ?? 'personal.profileLoadFailed');
+        this.profileLoading.set(false);
       }
     });
   }
 
   openProfileEdit(): void {
-    if (this.profileLoading || this.profileSaving || this.profileLoadError) {
+    if (this.profileLoading() || this.profileSaving() || this.profileLoadError()) {
       return;
     }
 
-    this.profileDraft = { ...this.profile };
-    this.profileSubmitted = false;
-    this.profileActionError = '';
-    this.profileSuccessMessage = '';
-    this.profileEditing = true;
+    this.profileForm.setValue(this.profile());
+    this.profileActionError.set('');
+    this.profileSuccessMessage.set('');
+    this.profileEditing.set(true);
   }
 
   cancelProfileEdit(): void {
-    if (this.profileSaving) {
+    if (this.profileSaving()) {
       return;
     }
 
-    this.profileDraft = { ...this.profile };
-    this.profileSubmitted = false;
-    this.profileActionError = '';
-    this.profileEditing = false;
+    this.profileForm.setValue(this.profile());
+    this.profileForm.enable({ emitEvent: false });
+    this.profileActionError.set('');
+    this.profileEditing.set(false);
   }
 
-  saveProfile(form: NgForm): void {
-    this.profileSubmitted = true;
-    if (form.invalid || this.profileSaving) {
+  saveProfile(submitEvent?: Event): void {
+    if (this.profileSaving()) {
       return;
     }
 
-    this.profileSaving = true;
-    this.profileActionError = '';
-    this.profileSuccessMessage = '';
+    this.profileForm.markAllAsTouched();
+    if (this.profileForm.invalid) {
+      if (submitEvent) {
+        focusFirstInvalidControl(this.profileForm, submitEvent);
+      }
+      return;
+    }
+
+    this.profileSaving.set(true);
+    // Disable the profile controls in TypeScript while saving to avoid reactive-form disabled bindings.
+    this.profileForm.disable({ emitEvent: false });
+    this.profileActionError.set('');
+    this.profileSuccessMessage.set('');
+    const formValue = this.profileForm.getRawValue();
     const updatedProfile = {
-      name: this.profileDraft.name.trim(),
-      phone: this.profileDraft.phone.trim(),
-      email: this.profileDraft.email.trim()
+      name: formValue.name.trim(),
+      phone: formValue.phone.trim(),
+      email: formValue.email.trim()
     };
 
-    this.userService.updateMyProfile(updatedProfile).subscribe({
+    this.userService.updateMyProfile(updatedProfile).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         const profile = response.data?.[0];
         if (!response.success || !profile) {
-          this.profileActionError =
-            readApiResponseMessage(response)?.message ?? 'personal.profileUpdateFailed';
-          this.profileSaving = false;
+          this.profileActionError.set(
+            readApiResponseMessage(response)?.message ?? 'personal.profileUpdateFailed'
+          );
+          this.profileSaving.set(false);
+          this.profileForm.enable({ emitEvent: false });
           return;
         }
 
-        this.profile = profile;
-        this.profileDraft = { ...profile };
-        this.profileEditing = false;
-        this.profileSubmitted = false;
-        this.profileSuccessMessage = 'personal.profileUpdated';
-        this.profileSaving = false;
+        this.profile.set(profile);
+        this.profileForm.setValue(profile);
+        this.profileForm.enable({ emitEvent: false });
+        this.profileEditing.set(false);
+        this.profileSuccessMessage.set('personal.profileUpdated');
+        this.profileSaving.set(false);
       },
       error: (error: unknown) => {
-        this.profileActionError = readHttpErrorMessage(error) ?? 'personal.profileUpdateFailed';
-        this.profileSaving = false;
+        this.profileActionError.set(readHttpErrorMessage(error) ?? 'personal.profileUpdateFailed');
+        this.profileSaving.set(false);
+        this.profileForm.enable({ emitEvent: false });
       }
     });
   }
 
   addOneCard(summary: PersonalCardSummary): void {
-    if (this.cardMutationInProgress || !summary.presentIsActive || !this.canPurchase) {
+    if (this.cardMutationInProgress() || !summary.presentIsActive || !this.canPurchase()) {
       return;
     }
 
-    this.cardMutationInProgress = true;
-    this.cardActionError = '';
-    this.cardService.addCard({ presentId: summary.presentId, quantity: 1 }).subscribe({
+    this.cardMutationInProgress.set(true);
+    this.cardActionError.set('');
+    this.cardService.addCard({ presentId: summary.presentId, quantity: 1 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: () => {
-        this.cardMutationInProgress = false;
+        this.cardMutationInProgress.set(false);
         this.loadCards();
       },
       error: (error: unknown) => {
-        this.cardMutationInProgress = false;
-        this.cardActionError = readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
+        this.cardMutationInProgress.set(false);
+        this.cardActionError.set(readHttpErrorCode(error) === 'LOTTERY_NOT_OPEN'
           ? 'lottery.noOpenPurchases'
-          : 'personal.cardChangeFailed';
+          : 'personal.cardChangeFailed');
         this.loadCards();
       }
     });
@@ -277,30 +356,24 @@ export class PersonalArea implements OnInit {
 
   removeOneCard(summary: PersonalCardSummary): void {
     const card = summary.cards.find((item) => !item.isPaid);
-    if (this.cardMutationInProgress || !card) {
+    if (this.cardMutationInProgress() || !card) {
       return;
     }
 
-    this.cardMutationInProgress = true;
-    this.cardActionError = '';
-    this.cardService.removeCard(card.id).subscribe({
+    this.cardMutationInProgress.set(true);
+    this.cardActionError.set('');
+    this.cardService.removeCard(card.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.cardMutationInProgress = false;
+        this.cardMutationInProgress.set(false);
         this.loadCards();
       },
       error: () => {
-        this.cardMutationInProgress = false;
-        this.cardActionError = 'personal.cardChangeFailed';
+        this.cardMutationInProgress.set(false);
+        this.cardActionError.set('personal.cardChangeFailed');
         this.loadCards();
       }
     });
   }
-
-  imageFallback(event: Event): void {
-    const image = event.target as HTMLImageElement;
-    image.src = 'assets/present-placeholder.svg';
-  }
-
   private summarizeCards(cards: cardModel[]): PersonalCardSummary[] {
     const summaries = new Map<number, PersonalCardSummary>();
 

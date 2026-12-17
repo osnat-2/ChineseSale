@@ -1,4 +1,4 @@
-.winner-page { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+.winner-page { padding: 2rem 1rem 4rem; }
 .page-header { margin-bottom: 2rem; }
 .winner-page .eyebrow { color: var(--color-highlight); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .winner-page h1, .winner-page h2, .winner-page p { margin-top: 0; }
@@ -10,11 +10,11 @@
 .present-list { display: grid; gap: .75rem; }
 .present-row, .winner-result { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 1.25rem; background: var(--color-surface); box-shadow: var(--shadow-float); }
 .present-row { align-items: center; display: flex; gap: 1rem; justify-content: space-between; }
-.present-row.drawn { border-color: rgb(155 210 173 / 48%); background: var(--color-success-surface); }
+.present-row.drawn { border-color: var(--color-success-border-strong); background: var(--color-success-surface); }
 .present-row h2, .winner-result h2 { color: var(--color-text); font-size: 1.1rem; margin-bottom: .35rem; }
-.winner-page button { border: 1px solid transparent; border-radius: var(--radius-sm); color: #0b1514; cursor: pointer; font-weight: 700; min-width: 125px; padding: .7rem .9rem; }
+.winner-page button { border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--color-on-accent); cursor: pointer; font-weight: 700; min-width: 125px; padding: .7rem .9rem; }
 .winner-page button:disabled { border-color: var(--color-border); background: var(--color-surface-hover); color: var(--color-text-muted); cursor: not-allowed; }
-.winner-result { align-self: start; background: linear-gradient(150deg, #1b242a, #12161b); border-color: #3b454c; color: var(--color-text); }
+.winner-result { align-self: start; background: linear-gradient(150deg, var(--color-surface-raised), var(--color-surface)); border-color: var(--color-border-strong); color: var(--color-text); }
 .winner-result .eyebrow { color: var(--color-highlight); }
 .winner-page dl { margin: 1.5rem 0 0; }
 .winner-page dl div { border-top: 1px solid var(--color-border); display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; }

@@ -8,8 +8,9 @@
   <router-outlet />
 </div>
 <footer class="site-footer">
-  <span>
-    {{ currentYear }} Chinese Sale. All rights reserved.
-    <i  class="footer-copyright-icon" aria-hidden="true">&copy;</i>
-  </span>
+  <small class="footer-copy">
+    <span class="footer-copyright" aria-hidden="true">&copy;</span>
+    <span>{{ currentYear }} Chinese Sale.</span>
+    <span>{{ 'footer.rights' | translate }}</span>
+  </small>
 </footer>

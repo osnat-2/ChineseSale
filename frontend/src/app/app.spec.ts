@@ -32,9 +32,9 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.site-footer')?.textContent).toContain(
-      `${new Date().getFullYear()} Chinese Sale. All rights reserved.`
-    );
-    expect(compiled.querySelector('.footer-copyright-icon')?.textContent).toBe('©');
+    const footer = compiled.querySelector('.site-footer') as HTMLElement;
+    expect(footer.textContent).toContain(`${new Date().getFullYear()} Chinese Sale.`);
+    expect(footer.textContent).toContain('All rights reserved.');
+    expect(compiled.querySelector('.footer-copyright')?.textContent).toBe('©');
   });
 });

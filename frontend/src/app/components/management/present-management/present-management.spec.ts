@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { presentModel } from '../../../models/present';
 import { CategoryService } from '../../../services/categoryService/category-service';
 import { DonorService } from '../../../services/donorService/donor-service';
 import { PresentService } from '../../../services/presentService/present-service';
 import { HttpService } from '../../../services/httpService/http-service';
+import { provideNoopAnimationsForTest } from '../../../testing/animation-providers';
 import { PresentManagement } from './present-management';
 
 describe('PresentManagement', () => {
@@ -30,6 +31,7 @@ describe('PresentManagement', () => {
     await TestBed.configureTestingModule({
       imports: [PresentManagement],
       providers: [
+        provideNoopAnimationsForTest(),
         provideRouter([]),
         { provide: PresentService, useValue: presentService },
         { provide: CategoryService, useValue: categoryService },
@@ -60,6 +62,16 @@ describe('PresentManagement', () => {
     expect(fixture.nativeElement.querySelector('.empty-state')).toBeTruthy();
   });
 
+  it('renders the presents HTTP error state under OnPush', () => {
+    presentService.getAllPresents.and.returnValue(throwError(() => new Error('offline')));
+
+    component.loadPresents();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('Unable to load records.');
+  });
+
   it('opens the add form in a modal', () => {
     component.openAddForm();
     fixture.detectChanges();
@@ -88,22 +100,22 @@ describe('PresentManagement', () => {
     quantityButtons[1].click();
     priceButtons[0].click();
     fixture.detectChanges();
-    expect(component.formValue.quantity).toBe(2);
-    expect(component.formValue.price).toBe(9);
+    expect(component.presentForm.controls.quantity.value).toBe(2);
+    expect(component.presentForm.controls.price.value).toBe(9);
 
-    component.formValue.quantity = component.maximumPresentValue;
-    component.formValue.price = 0;
+    component.presentForm.controls.quantity.setValue(component.maximumPresentValue);
+    component.presentForm.controls.price.setValue(0);
     fixture.detectChanges();
     expect(quantityButtons[1].disabled).toBeTrue();
     expect(priceButtons[0].disabled).toBeTrue();
     component.adjustPresentNumber('quantity', 1);
     component.adjustPresentNumber('price', -1);
-    expect(component.formValue.quantity).toBe(component.maximumPresentValue);
-    expect(component.formValue.price).toBe(0);
+    expect(component.presentForm.controls.quantity.value).toBe(component.maximumPresentValue);
+    expect(component.presentForm.controls.price.value).toBe(0);
   });
 
   it('shows update and delete actions for every present', () => {
-    component.presents = [{ ...makePresent(), categoryName: 'Home goods' }];
+    component.presents.set([{ ...makePresent(), categoryName: 'Home goods' }]);
     fixture.detectChanges();
 
     const card = fixture.nativeElement.querySelector('.management-card') as HTMLElement;
@@ -112,16 +124,16 @@ describe('PresentManagement', () => {
   });
 
   it('filters presents by name, description, and category and clears the search', () => {
-    component.presents = [makePresent(), {
+    component.presents.set([makePresent(), {
       ...makePresent(),
       id: 2,
       name: 'Second gift',
       description: 'Blue wool blanket',
       categoryId: 9,
       categoryName: 'Home goods',
-    }];
-    component.categories = [{ id: 9, name: 'Home goods', isActive: true }];
-    component.searchTerm = 'home goods';
+    }]);
+    component.categories.set([{ id: 9, name: 'Home goods', isActive: true }]);
+    component.searchTerm.set('home goods');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.management-card').length).toBe(1);
@@ -142,11 +154,11 @@ describe('PresentManagement', () => {
       quantity: 1,
       price: 10,
     };
-    component.formValue = input;
-    component.editingPresentId = 1;
+    component.openEditForm(makePresent());
+    component.presentForm.setValue({ ...input, imageFile: null });
     presentService.updatePresent.and.returnValue(of({ success: true, message: null, data: null }));
 
-    component.savePresent({ invalid: false });
+    component.savePresent();
 
     expect(presentService.updatePresent).toHaveBeenCalledWith(1, input);
     expect(presentService.getAllPresents).toHaveBeenCalledTimes(2);
@@ -155,16 +167,17 @@ describe('PresentManagement', () => {
   it('uploads a selected image before saving a new present', () => {
     const image = new File(['png image bytes'], 'gift.png', { type: 'image/png' });
     const imageUrl = '/uploads/presents/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png';
-    component.formValue = {
+    component.openAddForm();
+    component.presentForm.setValue({
       name: 'Gift Basket',
       description: 'A basket',
       donorId: 3,
       categoryId: 2,
       imageUrl: '',
+      imageFile: image,
       quantity: 1,
       price: 10,
-    };
-    component.selectedImageFile = image;
+    });
     presentService.uploadPresentImage.and.returnValue(of({
       success: true,
       message: null,
@@ -172,24 +185,50 @@ describe('PresentManagement', () => {
     }));
     presentService.addPresent.and.returnValue(of({ success: true, message: null, data: null }));
 
-    component.savePresent({ invalid: false });
+    component.savePresent();
 
     expect(presentService.uploadPresentImage).toHaveBeenCalledWith(image);
     expect(presentService.addPresent).toHaveBeenCalledWith({
-      ...component.formValue,
+      name: 'Gift Basket',
+      description: 'A basket',
       donorId: 3,
       categoryId: 2,
       imageUrl,
+      quantity: 1,
+      price: 10,
     });
+  });
+
+  it('does not save a present when the typed form is invalid', () => {
+    component.openAddForm();
+
+    component.savePresent();
+
+    expect(presentService.addPresent).not.toHaveBeenCalled();
+    expect(component.presentForm.controls.name.touched).toBeTrue();
+  });
+
+  it('rejects blank fields and duplicate names but allows the current name in edit mode', () => {
+    const existing = makePresent();
+    component.presents.set([existing]);
+    component.openAddForm();
+    component.presentForm.controls.name.setValue(' gift basket ');
+    component.presentForm.controls.description.setValue('   ');
+
+    expect(component.presentForm.controls.name.errors?.['uniqueName']).toBeTrue();
+    expect(component.presentForm.controls.description.errors?.['notBlank']).toBeTrue();
+
+    component.openEditForm(existing);
+    expect(component.presentForm.controls.name.errors?.['uniqueName']).toBeUndefined();
   });
 
   it('requires a replacement upload when editing a present with an external image URL', () => {
     component.openEditForm({ ...makePresent(), imageUrl: 'https://example.com/gift.jpg' });
-    expect(component.imageIsRequired).toBeTrue();
+    expect(component.imageIsRequired()).toBeTrue();
   });
 
   it('requires an explicit confirmation before deleting a present', () => {
-    component.presents = [makePresent()];
+    component.presents.set([makePresent()]);
     presentService.deletePresent.and.returnValue(of({ success: true, message: null, data: null }));
 
     component.deletePresent(1);

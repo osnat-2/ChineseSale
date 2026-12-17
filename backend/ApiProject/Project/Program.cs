@@ -95,6 +95,7 @@ builder.Services.AddScoped<ILotteryDal, LotteryDal>();
 builder.Services.AddScoped<IPresentService, PresentService>();
 builder.Services.AddScoped<IPresentDal, PresentDal>();
 builder.Services.AddSingleton<PresentImageStorage>();
+builder.Services.AddScoped<DevelopmentDemoDataSeeder>();
 builder.Services.AddScoped<PresentResponseMapper>();
 builder.Services.AddScoped<IRoleService, RoleService>();
 builder.Services.AddScoped<IRoleDal, RoleDal>();
@@ -176,6 +177,13 @@ await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider
         .GetRequiredService<IRoleService>()
         .SeedDefaultRolesAsync();
+
+    if (app.Environment.IsDevelopment())
+    {
+        await scope.ServiceProvider
+            .GetRequiredService<DevelopmentDemoDataSeeder>()
+            .SeedAsync();
+    }
 }
 
 // Configure the HTTP request pipeline.

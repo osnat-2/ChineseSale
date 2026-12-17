@@ -46,7 +46,7 @@
 }
 
 .admin-card:hover {
-  border-color: rgb(130 184 176 / 55%);
+  border-color: var(--color-accent-55);
   box-shadow: var(--shadow-card);
   color: var(--color-text);
 }

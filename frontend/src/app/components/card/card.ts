@@ -1,4 +1,5 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { cardModel } from '../../models/card';
 import { CardService } from '../../services/cardService/card-service';
@@ -13,20 +14,21 @@ interface CardGroup {
   cards: cardModel[];
 }
 
-// Gift Purchase Component - Display gifts for selection and purchase
 @Component({
   selector: 'app-card',
   imports: [RouterLink, TranslatePipe, PrimeUiModule],
   templateUrl: './card.html',
   styleUrl: './card.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Card implements OnInit {
-  cardGroups: CardGroup[] = [];
-  loading = true;
-  submitting = false;
-  errorMessage = '';
-  successMessage = '';
+  readonly cardGroups = signal<CardGroup[]>([]);
+  readonly loading = signal(true);
+  readonly submitting = signal(false);
+  readonly errorMessage = signal('');
+  readonly successMessage = signal('');
 
+  private readonly destroyRef = inject(DestroyRef);
   private readonly cardService = inject(CardService);
 
   ngOnInit(): void {
@@ -34,47 +36,47 @@ export class Card implements OnInit {
   }
 
   loadCards(): void {
-    this.loading = true;
-    this.errorMessage = '';
-    this.cardService.getMyCards(false).subscribe({
+    this.loading.set(true);
+    this.errorMessage.set('');
+    this.cardService.getMyCards(false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         if (result.success) {
-          this.cardGroups = this.groupCards(result.data ?? []);
+          this.cardGroups.set(this.groupCards(result.data ?? []));
         } else {
-          this.errorMessage = this.cardGroups.length ? 'card.refreshFailed' : 'card.loadFailed';
+          this.errorMessage.set(this.cardGroups().length ? 'card.refreshFailed' : 'card.loadFailed');
         }
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.errorMessage = this.cardGroups.length ? 'card.refreshFailed' : 'card.loadFailed';
-        this.loading = false;
+        this.errorMessage.set(this.cardGroups().length ? 'card.refreshFailed' : 'card.loadFailed');
+        this.loading.set(false);
       }
     });
   }
 
-  get totalCardCount(): number {
-    return this.cardGroups.reduce((total, group) => total + group.cards.length, 0);
-  }
+  readonly totalCardCount = computed(() =>
+    this.cardGroups().reduce((total, group) => total + group.cards.length, 0)
+  );
 
   removeCard(group: CardGroup): void {
     const card = group.cards[0];
-    if (this.submitting || !card) return;
-    this.submitting = true;
-    this.errorMessage = '';
-    this.successMessage = '';
-    this.cardService.removeCard(card.id).subscribe({
+    if (this.submitting() || !card) return;
+    this.submitting.set(true);
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    this.cardService.removeCard(card.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
-        this.cardGroups = this.cardGroups.flatMap((currentGroup) => {
+        this.cardGroups.update((groups) => groups.flatMap((currentGroup) => {
           if (currentGroup.presentId !== group.presentId) return [currentGroup];
           const remainingCards = currentGroup.cards.filter((item) => item.id !== card.id);
           return remainingCards.length ? [{ ...currentGroup, cards: remainingCards }] : [];
-        });
-        this.successMessage = hasApiResponseMessage(response) ? '' : 'card.removeSuccess';
-        this.submitting = false;
+        }));
+        this.successMessage.set(hasApiResponseMessage(response) ? '' : 'card.removeSuccess');
+        this.submitting.set(false);
       },
       error: () => {
-        this.errorMessage = 'card.removeFailed';
-        this.submitting = false;
+        this.errorMessage.set('card.removeFailed');
+        this.submitting.set(false);
       }
     });
   }
