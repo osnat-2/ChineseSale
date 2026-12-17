@@ -12,7 +12,7 @@
   } @else {
     <ul class="donor-gifts-list">
       @for (present of gifts(); track present.id) {
-        <li class="donor-gift">
+        <li class="donor-gift gift-card">
           <img
             [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
             [alt]="present.name"

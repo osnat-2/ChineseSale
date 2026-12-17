@@ -37,21 +37,56 @@ public sealed class DevelopmentDemoDataSeeder(
 
     private static readonly PresentSeed[] Presents =
     [
-        new("אולם לאירוע (100 מנות)", "אירועים ושמחות", 50, 11000, "09-camera-drone.jpg"),
+        new("אולם לאירוע (100 מנות)", "אירועים ושמחות", 50, 11000, "14-country-cabin.jpg"),
         new("חבילת צילום לאירוע", "אירועים ושמחות", 50, 4000, "07-photography-package.jpg"),
         new("חבילת ארוסין", "אירועים ושמחות", 40, 3500, "12-gold-necklace.jpg"),
+        new("קייטרינג לאירוע משפחתי", "אירועים ושמחות", 35, 3000, "16-gift.jpg"),
+        new("עיצוב אולם לחתונה", "אירועים ושמחות", 45, 6000, "17-gift.jpg"),
+        new("מבחן סלפי מקצועי", "אירועים ושמחות", 30, 2800, "18-gift.jpg"),
+        new("DJ לאירוע ריקודים", "אירועים ושמחות", 25, 2200, "19-gift.jpg"),
+        new("ספר אורחים בעיצוב אישי", "אירועים ושמחות", 20, 1200, "20-gift.jpg"),
+        new("מועדון פספוסים למשפחה", "אירועים ושמחות", 15, 900, "21-gift.jpg"),
+        new("ערכת צילום בוהו", "אירועים ושמחות", 25, 1600, "22-gift.jpg"),
         new("זיכוי לפאה", "יופי וכלה", 50, 10000, "10-wig.jpg"),
-        new("סידור כלה (איפור ושיער)", "יופי וכלה", 30, 1800, "11-luxury-wristwatch.jpg"),
+        new("סידור כלה (איפור ושיער)", "יופי וכלה", 30, 1800, "23-gift.jpg"),
+        new("טיפול קוסמטי יוקרתי", "יופי וכלה", 40, 2200, "24-gift.jpg"),
+        new("מניקור ופדיקור", "יופי וכלה", 20, 700, "25-gift.jpg"),
+        new("זיכוי לאיפור מקצועי", "יופי וכלה", 35, 1500, "26-gift.jpg"),
+        new("שמן וקוסמטיקה טבעית", "יופי וכלה", 15, 500, "27-gift.jpg"),
+        new("מכשיר יופי ביתי", "יופי וכלה", 25, 1300, "28-gift.jpg"),
+        new("חבילת טיפולי ספא", "יופי וכלה", 45, 2400, "29-gift.jpg"),
+        new("תכשיט ערב יוקרתי", "יופי וכלה", 30, 1800, "30-gift.jpg"),
+        new("שיקוי טיפוח לשיער", "יופי וכלה", 10, 300, "31-gift.jpg"),
+        new("משקפת לבוש ערב", "יופי וכלה", 20, 900, "32-gift.jpg"),
         new("חצי שנת שכר לימוד", "לימודים", 50, 9000, "02-tablet.jpg"),
         new("קורס צילום דיגיטלי", "לימודים", 20, 1500, "08-dslr-camera.jpg"),
+        new("קורס אנגלית מתקדם", "לימודים", 30, 1600, "33-gift.jpg"),
+        new("קורס AI למתחילים", "לימודים", 35, 1800, "34-gift.jpg"),
+        new("שיעורים פרטיים לשנה", "לימודים", 40, 2500, "35-gift.jpg"),
+        new("ספריית ילדים ביתית", "לימודים", 15, 800, "36-gift.jpg"),
+        new("מנוי לפלטפורמת לימוד", "לימודים", 25, 1200, "37-gift.jpg"),
+        new("קורס אפייה מקצועי", "לימודים", 20, 1000, "38-gift.jpg"),
+        new("קורס מחשבים בסיסי", "לימודים", 25, 1400, "39-gift.jpg"),
+        new("ערכת מדע לילדים", "לימודים", 15, 600, "40-gift.jpg"),
+        new("קורס עיצוב גרפי", "לימודים", 30, 1700, "41-gift.jpg"),
         new("מזגן מפוצל", "מוצרי חשמל", 50, 3500, "04-split-air-conditioner.jpg"),
         new("מחשב נייד", "מוצרי חשמל", 50, 4500, "01-laptop.jpg"),
         new("מכונת כביסה", "מוצרי חשמל", 40, 3000, "05-washing-machine.jpg"),
         new("מכונת קפה אוטומטית", "מוצרי חשמל", 20, 2500, "06-automatic-espresso-machine.jpg"),
         new("מדפסת", "מוצרי חשמל", 20, 900, "03-smart-tv.jpg"),
+        new("טלוויזיה חכמה", "מוצרי חשמל", 50, 5000, "42-gift.jpg"),
+        new("רובוט שואב ביתי", "מוצרי חשמל", 35, 2400, "43-gift.jpg"),
+        new("טאבלט משפחתי", "מוצרי חשמל", 40, 2800, "44-gift.jpg"),
+        new("מצלמת אבטחה חכמה", "מוצרי חשמל", 25, 1500, "45-gift.jpg"),
+        new("מטהר אוויר", "מוצרי חשמל", 30, 1900, "46-gift.jpg"),
+        new("מטען סוללה מתקדם", "מוצרי חשמל", 15, 500, "47-gift.jpg"),
+        new("מקרר קטן", "מוצרי חשמל", 45, 3200, "48-gift.jpg"),
+        new("מסך מחשב 27 אינץ'", "מוצרי חשמל", 30, 2100, "49-gift.jpg"),
+        new("רחפן צילום למתחילים", "מוצרי חשמל", 25, 1700, "50-gift.jpg"),
         new("בית בובות מגנטי", "ילדים ומשפחה", 10, 350, "14-country-cabin.jpg"),
         new("סט ספרי קומיקס", "ילדים ומשפחה", 10, 250, "15-electric-bicycle.jpg"),
-        new("סופ\"ש זוגי במלון", "נופש", 40, 1800, "13-weekend-hotel-stay.jpg")
+        new("ערכת יצירה משפחתית", "ילדים ומשפחה", 15, 400, "14-country-cabin.jpg"),
+        new("משחק קופסה משפחתי", "ילדים ומשפחה", 20, 550, "14-country-cabin.jpg")
     ];
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
@@ -101,7 +136,8 @@ public sealed class DevelopmentDemoDataSeeder(
                     Description = description,
                     DonorId = donorsByEmail[Donors[index % Donors.Length].Email].Id,
                     CategoryId = categoryResult.Categories[presentSeed.CategoryName].Id,
-                    ImageUrl = imageUrls[presentSeed.ImageFileName],
+                    // Each present gets its own copied image URL instead of sharing one URL by source file.
+                    ImageUrl = imageUrls[presentSeed.Name],
                     Quantity = 1,
                     Price = presentSeed.TicketPrice,
                     IsActive = true,
@@ -274,8 +310,10 @@ public sealed class DevelopmentDemoDataSeeder(
         Directory.CreateDirectory(imageDirectory);
         var imageUrls = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (var imageFileName in Presents.Select(present => present.ImageFileName).Distinct())
+        // Copy every present independently so all 50 database records have a matching source image and a unique URL.
+        foreach (var presentSeed in Presents)
         {
+            var imageFileName = presentSeed.ImageFileName;
             var sourcePath = Path.Combine(sourceDirectory, imageFileName);
             if (!File.Exists(sourcePath))
             {
@@ -312,7 +350,7 @@ public sealed class DevelopmentDemoDataSeeder(
                 break;
             }
 
-            imageUrls.Add(imageFileName, $"/uploads/presents/{targetFileName}");
+            imageUrls.Add(presentSeed.Name, $"/uploads/presents/{targetFileName}");
         }
 
         return imageUrls;

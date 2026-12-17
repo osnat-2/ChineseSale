@@ -6,17 +6,22 @@ import { CardService } from '../../services/cardService/card-service';
 import { RouterLink } from '@angular/router';
 import { hasApiResponseMessage } from '../../models/api-message';
 import { PrimeUiModule } from '../../prime-ui.module';
+import { PresentImageUrlPipe } from '../../services/presentService/present-image-url.pipe';
+import { AppImageFallbackDirective } from '../../shared/directives/app-image-fallback.directive';
+import { LocalizedCurrencyPipe } from '../../i18n/localized-currency.pipe';
 
 interface CardGroup {
   presentId: number;
   presentName: string;
   categoryName: string;
+  imageUrl: string;
+  unitPrice: number;
   cards: cardModel[];
 }
 
 @Component({
   selector: 'app-card',
-  imports: [RouterLink, TranslatePipe, PrimeUiModule],
+  imports: [RouterLink, TranslatePipe, PrimeUiModule, PresentImageUrlPipe, AppImageFallbackDirective, LocalizedCurrencyPipe],
   templateUrl: './card.html',
   styleUrl: './card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,7 +100,10 @@ export class Card implements OnInit {
       const categoryName = typeof card.present?.categoryName === 'string'
         ? card.present.categoryName.trim()
         : '';
-      groups.set(card.presentId, { presentId: card.presentId, presentName, categoryName, cards: [card] });
+      // Build ticket metadata once so each present appears as one visual gift card.
+      const imageUrl = typeof card.present?.imageUrl === 'string' ? card.present.imageUrl : '';
+      const unitPrice = Number.isFinite(card.unitPrice) ? card.unitPrice : card.present?.price ?? 0;
+      groups.set(card.presentId, { presentId: card.presentId, presentName, categoryName, imageUrl, unitPrice, cards: [card] });
     }
 
     return Array.from(groups.values());

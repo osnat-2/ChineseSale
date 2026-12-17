@@ -17,7 +17,7 @@
   @if (!loading() && !errorMessage() && results().length > 0) {
     <div class="winner-result">
       @for (winner of results(); track $index) {
-        <article class="winner-card">
+        <article class="winner-card gift-card">
           <img
             [src]="(winner.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
             [alt]="winner.presentName"

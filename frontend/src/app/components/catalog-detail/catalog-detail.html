@@ -27,12 +27,10 @@
     <article class="detail-layout">
       <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name" appImageFallback />
       <div>
-      <!-- <p class="eyebrow">{{ 'detail.featured' | translate }}</p> -->
-      <h1><bdi>{{ present.name }}</bdi></h1>
-      <p class="present-category">
-        <span>{{ 'catalog.category' | translate }}:</span>
+      <span class="category-tag gift-card-category">
         <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-      </p>
+      </span>
+      <h1><bdi>{{ present.name }}</bdi></h1>
       <p class="description"><bdi>{{ present.description }}</bdi></p>
       <p class="price">{{ present.price | localizedCurrency }}</p>
       <p class="availability"><bdi>{{ present.quantity | localizedNumber }}</bdi> {{ 'detail.winnerCount' | translate }}</p>

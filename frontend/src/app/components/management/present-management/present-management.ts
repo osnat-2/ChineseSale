@@ -23,6 +23,7 @@ import { PrimeUiModule } from '../../../prime-ui.module';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Search } from '../../search/search';
+import { AppImageFallbackDirective } from '../../../shared/directives/app-image-fallback.directive';
 import { FormFieldError } from '../../form-field-error/form-field-error';
 import {
   DESCRIPTION_MAX_LENGTH,
@@ -56,7 +57,7 @@ type PresentFormControls = {
 
 @Component({
   selector: 'app-present-management',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search, FormFieldError],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LocalizedCurrencyPipe, PresentImageUrlPipe, AppImageFallbackDirective, ManagementDialogComponent, PrimeUiModule, SelectModule, TagModule, Search, FormFieldError],
   templateUrl: './present-management.html',
   styleUrl: './present-management.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

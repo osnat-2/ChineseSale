@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { provideHttpClient } from '@angular/common/http';
 
 import { Card } from './card';
 import { CardService } from '../../services/cardService/card-service';
@@ -21,6 +22,7 @@ describe('Card', () => {
       imports: [Card],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
         { provide: CardService, useValue: cardService }
       ]
     })
@@ -58,6 +60,7 @@ describe('Card', () => {
     expect(rows[0]).toContain('Laptop');
     expect(rows[0]).toContain('Electronics');
     expect(rows[0]).toContain('Number of cards: 2');
+    expect(fixture.nativeElement.querySelector('.category-tag')).toBeTruthy();
     expect(rows[1]).toContain('Gift basket');
     expect(rows[1]).toContain('Home goods');
     expect(rows[1]).toContain('Number of cards: 1');
@@ -138,6 +141,8 @@ describe('Card', () => {
       presentId: 4,
       presentName: 'Laptop',
       categoryName: '',
+      imageUrl: '',
+      unitPrice: 25,
       cards: [{
         id: 12,
         presentId: 4,
