@@ -1,14 +1,16 @@
 <section class="home-page">
+  @if (openLottery(); as lottery) {
+    @if (lottery.isOpen && lottery.time) {
+      <div class="home-lottery">
+        <app-lottery-countdown [targetDate]="lottery.time" />
+      </div>
+    }
+  }
   <div class="home-hero">
     <p class="eyebrow">{{ 'home.eyebrow' | translate }}</p>
     <h1>{{ 'home.title' | translate }}</h1>
     <p class="home-intro">{{ 'home.intro' | translate }}</p>
     <a class="primary-link" routerLink="/catalog">{{ 'home.browse' | translate }}</a>
-    @if (openLottery(); as lottery) {
-      @if (lottery.isOpen && lottery.time) {
-        <app-lottery-countdown [targetDate]="lottery.time" />
-      }
-    }
     @if (openLotteryError()) {
       <p class="home-intro" role="alert">{{ 'lottery.openStatusFailed' | translate }}</p>
     }

@@ -43,7 +43,58 @@ public class DevelopmentDemoDataSeederTests
         ["מדפסת"] = ("מוצרי חשמל", 20, 900),
         ["בית בובות מגנטי"] = ("ילדים ומשפחה", 10, 350),
         ["סט ספרי קומיקס"] = ("ילדים ומשפחה", 10, 250),
-        ["סופ\"ש זוגי במלון"] = ("נופש", 40, 1800)
+        ["סופ\"ש זוגי במלון"] = ("נופש", 40, 1800),
+        ["קייטרינג לאירוע משפחתי"] = ("אירועים ושמחות", 35, 3000),
+        ["עיצוב אולם לחתונה"] = ("אירועים ושמחות", 45, 6000),
+        ["מבחן סלפי מקצועי"] = ("אירועים ושמחות", 30, 2800),
+        ["DJ לאירוע ריקודים"] = ("אירועים ושמחות", 25, 2200),
+        ["ספר אורחים בעיצוב אישי"] = ("אירועים ושמחות", 20, 1200),
+        ["מועדון פספוסים למשפחה"] = ("אירועים ושמחות", 15, 900),
+        ["ערכת צילום בוהו"] = ("אירועים ושמחות", 25, 1600),
+        ["טיפול קוסמטי יוקרתי"] = ("יופי וכלה", 40, 2200),
+        ["מניקור ופדיקור"] = ("יופי וכלה", 20, 700),
+        ["זיכוי לאיפור מקצועי"] = ("יופי וכלה", 35, 1500),
+        ["שמן וקוסמטיקה טבעית"] = ("יופי וכלה", 15, 500),
+        ["מכשיר יופי ביתי"] = ("יופי וכלה", 25, 1300),
+        ["חבילת טיפולי ספא"] = ("יופי וכלה", 45, 2400),
+        ["תכשיט ערב יוקרתי"] = ("יופי וכלה", 30, 1800),
+        ["שיקוי טיפוח לשיער"] = ("יופי וכלה", 10, 300),
+        ["משקפת לבוש ערב"] = ("יופי וכלה", 20, 900),
+        ["קורס אנגלית מתקדם"] = ("לימודים", 30, 1600),
+        ["קורס AI למתחילים"] = ("לימודים", 35, 1800),
+        ["שיעורים פרטיים לשנה"] = ("לימודים", 40, 2500),
+        ["ספריית ילדים ביתית"] = ("לימודים", 15, 800),
+        ["מנוי לפלטפורמת לימוד"] = ("לימודים", 25, 1200),
+        ["קורס אפייה מקצועי"] = ("לימודים", 20, 1000),
+        ["קורס מחשבים בסיסי"] = ("לימודים", 25, 1400),
+        ["ערכת מדע לילדים"] = ("לימודים", 15, 600),
+        ["קורס עיצוב גרפי"] = ("לימודים", 30, 1700),
+        ["טלוויזיה חכמה"] = ("מוצרי חשמל", 50, 5000),
+        ["רובוט שואב ביתי"] = ("מוצרי חשמל", 35, 2400),
+        ["טאבלט משפחתי"] = ("מוצרי חשמל", 40, 2800),
+        ["מצלמת אבטחה חכמה"] = ("מוצרי חשמל", 25, 1500),
+        ["מטהר אוויר"] = ("מוצרי חשמל", 30, 1900),
+        ["מטען סוללה מתקדם"] = ("מוצרי חשמל", 15, 500),
+        ["מקרר קטן"] = ("מוצרי חשמל", 45, 3200),
+        ["מסך מחשב 27 אינץ'"] = ("מוצרי חשמל", 30, 2100),
+        ["רחפן צילום למתחילים"] = ("מוצרי חשמל", 25, 1700),
+        ["ערכת יצירה משפחתית"] = ("ילדים ומשפחה", 15, 400),
+        ["משחק קופסה משפחתי"] = ("ילדים ומשפחה", 20, 550),
+        ["אופניים לילדים"] = ("ילדים ומשפחה", 30, 1200),
+        ["כיסא בטיחות לרכב"] = ("ילדים ומשפחה", 25, 900),
+        ["עגלת תינוק מתקפלת"] = ("ילדים ומשפחה", 35, 1800),
+        ["סרגלי לימוד לילדים"] = ("ילדים ומשפחה", 10, 250),
+        ["צעצוע רובוטי חכם"] = ("ילדים ומשפחה", 20, 800),
+        ["מגדל פעילות לתינוק"] = ("ילדים ומשפחה", 15, 450),
+        ["חופשת גלישה לחוף"] = ("נופש", 45, 2800),
+        ["לינה לבנה במלון"] = ("נופש", 35, 2200),
+        ["יום כיף בבריכה"] = ("נופש", 20, 700),
+        ["קרוז ים קצר"] = ("נופש", 50, 3500),
+        ["חופשה ברמת הגולן"] = ("נופש", 40, 2600),
+        ["סדנת יוגה בטבע"] = ("נופש", 25, 1000),
+        ["בילוי משפחתי ביער"] = ("נופש", 30, 1400),
+        ["אירוח צימר זוגי"] = ("נופש", 45, 2000),
+        ["חופשה בגליל המערבי"] = ("נופש", 50, 3000)
     };
 
     [Fact]
@@ -89,7 +140,7 @@ public class DevelopmentDemoDataSeederTests
             Assert.True(BCrypt.Net.BCrypt.Verify(DevelopmentDemoDataSeeder.DemoPassword, donor.Password));
         });
         Assert.Equal(donors.Count, donors.Select(donor => donor.Email).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.Equal(15, presents.Count);
+        Assert.Equal(50, presents.Count);
         var categoryIds = categories.ToDictionary(category => category.Name, category => category.Id);
         Assert.All(presents, present =>
         {
@@ -112,10 +163,11 @@ public class DevelopmentDemoDataSeederTests
             .OrderBy(present => present.Name)
             .Select(present => present.ImageUrl)
             .ToListAsync());
-        Assert.Equal(15, Directory.GetFiles(
+        Assert.Equal(50, Directory.GetFiles(
             Path.Combine(fixture.Environment.WebRootPath, "uploads", "presents"),
             "*.jpg").Length);
-        Assert.All(presents.GroupBy(present => present.DonorId), group => Assert.Equal(3, group.Count()));
+        Assert.Equal(50, presents.Select(present => present.ImageUrl).Distinct().Count());
+        Assert.All(presents.GroupBy(present => present.DonorId), group => Assert.Equal(10, group.Count()));
         Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(14), lottery.Time);
         Assert.Equal(LotteryStatus.Open, lottery.Status);
         Assert.True(lottery.IsActive);
@@ -187,7 +239,7 @@ public class DevelopmentDemoDataSeederTests
             fixture.Environment.ContentRootPath,
             "SeedData",
             "presents",
-            "02-tablet.jpg"));
+            "16-gift.jpg"));
 
         await Assert.ThrowsAsync<FileNotFoundException>(() => fixture.Seeder.SeedAsync());
 
@@ -217,7 +269,42 @@ public class DevelopmentDemoDataSeederTests
             "12-gold-necklace.jpg",
             "13-weekend-hotel-stay.jpg",
             "14-country-cabin.jpg",
-            "15-electric-bicycle.jpg"
+            "15-electric-bicycle.jpg",
+            "16-gift.jpg",
+            "17-gift.jpg",
+            "18-gift.jpg",
+            "19-gift.jpg",
+            "20-gift.jpg",
+            "21-gift.jpg",
+            "22-gift.jpg",
+            "23-gift.jpg",
+            "24-gift.jpg",
+            "25-gift.jpg",
+            "26-gift.jpg",
+            "27-gift.jpg",
+            "28-gift.jpg",
+            "29-gift.jpg",
+            "30-gift.jpg",
+            "31-gift.jpg",
+            "32-gift.jpg",
+            "33-gift.jpg",
+            "34-gift.jpg",
+            "35-gift.jpg",
+            "36-gift.jpg",
+            "37-gift.jpg",
+            "38-gift.jpg",
+            "39-gift.jpg",
+            "40-gift.jpg",
+            "41-gift.jpg",
+            "42-gift.jpg",
+            "43-gift.jpg",
+            "44-gift.jpg",
+            "45-gift.jpg",
+            "46-gift.jpg",
+            "47-gift.jpg",
+            "48-gift.jpg",
+            "49-gift.jpg",
+            "50-gift.jpg"
         ];
 
         private SeedFixture(

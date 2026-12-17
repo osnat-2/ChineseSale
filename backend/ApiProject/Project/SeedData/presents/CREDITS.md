@@ -19,3 +19,4 @@ Openverse was unavailable in this environment (HTTP 418). Wikimedia Commons resu
 | חופשת סוף שבוע במלון לזוג | `13-weekend-hotel-stay.jpg` | Generated locally (placeholder) | Not applicable | Generated locally with PowerShell/.NET System.Drawing | Original placeholder illustration; no third-party source |
 | בקתת נופש כפרית | `14-country-cabin.jpg` | Generated locally (placeholder) | Not applicable | Generated locally with PowerShell/.NET System.Drawing | Original placeholder illustration; no third-party source |
 | אופניים חשמליים | `15-electric-bicycle.jpg` | Generated locally (placeholder) | Not applicable | Generated locally with PowerShell/.NET System.Drawing | Original placeholder illustration; no third-party source |
+| מתנות נוספות 16–50 | `16-gift.jpg` עד `50-gift.jpg` | Generated locally (category-matched copies from the 15 original placeholder illustrations) | Not applicable | Generated locally | Original placeholder illustrations; no third-party source |

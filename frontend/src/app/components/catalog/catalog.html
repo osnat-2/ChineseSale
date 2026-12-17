@@ -1,14 +1,9 @@
 <main class="catalog-page">
-  <header class="catalog-header">
-    <p class="eyebrow">{{ 'catalog.eyebrow' | translate }}</p>
-    <h1>{{ 'catalog.title' | translate }}</h1>
-    <p class="intro">{{ 'catalog.intro' | translate }}</p>
-  </header>
   @if (openLotteryLoading()) {
-    <p class="state" role="status">{{ 'lottery.openStatusChecking' | translate }}</p>
+    <p class="state lottery-state" role="status">{{ 'lottery.openStatusChecking' | translate }}</p>
   }
   @if (openLotteryError()) {
-    <div class="state-message state-error" role="alert">
+    <div class="state-message state-error lottery-state" role="alert">
       <span>{{ 'lottery.openStatusFailed' | translate }}</span>
       <button type="button" class="secondary-action" (click)="loadOpenLottery()" pButton>
         {{ 'catalog.retry' | translate }}
@@ -16,13 +11,18 @@
     </div>
   }
   @if (!openLotteryLoading() && !openLotteryError() && !openLottery()?.isOpen) {
-    <p class="state" role="status">{{ 'lottery.noOpenPurchases' | translate }}</p>
+    <p class="state lottery-state" role="status">{{ 'lottery.noOpenPurchases' | translate }}</p>
   }
   @if (openLottery(); as lottery) {
     @if (lottery.isOpen && lottery.time) {
       <app-lottery-countdown [targetDate]="lottery.time" />
     }
   }
+  <header class="catalog-header">
+    <p class="eyebrow">{{ 'catalog.eyebrow' | translate }}</p>
+    <h1>{{ 'catalog.title' | translate }}</h1>
+    <p class="intro">{{ 'catalog.intro' | translate }}</p>
+  </header>
 
   <section class="filters" [attr.aria-label]="'catalog.filters' | translate" [attr.aria-busy]="loading()">
     <div class="catalog-toolbar">
@@ -126,20 +126,19 @@
     <section class="present-grid"
       [attr.aria-label]="'catalog.availablePresents' | translate" [attr.aria-busy]="loading()">
       @for (present of filteredPresents(); track present.id) {
-        <article class="present-card">
+        <article class="present-card gift-card">
       <a [routerLink]="['/catalog', present.id]" [queryParams]="catalogQueryParams()">
+        <span class="category-tag gift-card-category">
+          <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
+        </span>
         <div class="present-card-media">
-          <img [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name"
+          <img class="gift-card-image" [src]="(present.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl" [alt]="present.name"
             appImageFallback />
         </div>
         <div class="present-card-body">
           <div class="present-title-row">
             <h2><bdi>{{ present.name }}</bdi></h2>
           </div>
-          <p class="present-category">
-            <span>{{ 'catalog.category' | translate }}:</span>
-            <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-          </p>
           <div class="card-footer">
             <strong>{{ present.price | localizedCurrency }}</strong>
           </div>

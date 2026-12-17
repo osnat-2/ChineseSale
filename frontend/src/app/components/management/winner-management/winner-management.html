@@ -115,13 +115,12 @@
     @if (presents().length > 0) {
       <ul class="present-list">
         @for (present of presents(); track present.id) {
-          <li>
+          <li class="gift-card">
             <div>
               <span>{{ present.name }}</span>
-              <p class="present-category">
-                <span>{{ 'catalog.category' | translate }}:</span>
+              <span class="category-tag">
                 <bdi>{{ present.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-              </p>
+              </span>
             </div>
             <span>{{ present.quantity }} {{ 'lottery.winnersEach' | translate }}</span>
           </li>

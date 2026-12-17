@@ -51,13 +51,12 @@
       </div>
       <ul class="checkout-list">
         @for (group of checkoutGroups(); track group.presentId) {
-          <li>
+          <li class="gift-card">
         <div>
-          <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
-          <p class="present-category">
-            <span>{{ 'catalog.category' | translate }}:</span>
+          <span class="category-tag">
             <bdi>{{ group.categoryName || ('catalog.categoryUnavailable' | translate) }}</bdi>
-          </p>
+          </span>
+          <h3><bdi>{{ group.presentName || ('card.presentUnavailable' | translate) }}</bdi></h3>
           <p>{{ 'card.cardCount' | translate:{count: group.quantity} }}</p>
         </div>
             @if (group.subtotal !== null) {

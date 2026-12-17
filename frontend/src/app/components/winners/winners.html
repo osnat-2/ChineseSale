@@ -17,7 +17,7 @@
   @if (!loading() && !errorMessage() && winnerGroups().length > 0) {
     <div class="winner-grid">
       @for (group of winnerGroups(); track group.key) {
-        <article class="winner-card">
+        <article class="winner-card gift-card">
           <img
             [src]="(group.imageUrl || 'assets/present-placeholder.svg') | presentImageUrl"
             [alt]="group.presentName"
